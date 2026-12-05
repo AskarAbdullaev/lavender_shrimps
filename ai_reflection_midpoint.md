@@ -4,6 +4,7 @@
 | First name | Last name | Student ID |
 |---|---|---|
 | Bernhard | Ruhm | K12019841 |
+| Hettikankanamalage | Sanduni Keshala Hettikankanama | K12556503 |
 
 ## How AI was used
 

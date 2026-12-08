@@ -295,7 +295,10 @@ function loadScript(name) {
     document.head.appendChild(s);
   });
 }
+// standalone.html carries all data and images inline (PAGE_DATA / PAGE_IMG, written by 50_page_data.py).
+const imgUrl = n => (window.PAGE_IMG && window.PAGE_IMG[n]) || 'data/' + n;
 async function load(name) {
+  if (window.PAGE_DATA && window.PAGE_DATA[name] !== undefined) return window.PAGE_DATA[name];
   if (location.protocol === 'file:') return loadScript(name);
   const url = 'data/' + name + '.json';
   const r = await fetch(url);
@@ -684,7 +687,7 @@ function channels(CH) {
     const fc = Object.entries(src || {}).filter(([, v]) => v != null).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
     $('#chCorr').innerHTML = fc.map(([f, v]) => `<span>${esc(f.replace(/_/g, ' '))}</span><div class="t" style="position:relative"><div style="position:absolute;left:${v < 0 ? 50 + v * 50 : 50}%;width:${Math.abs(v) * 50}%;background:${v < 0 ? '#4a90e2' : '#ec6a30'};border-radius:2px"></div><div style="position:absolute;left:50%;width:1px;background:#4a5562"></div></div><span class="v">${v.toFixed(2)}</span>`).join('');
     const gm = h.gallery[sel], nc = 6, nr = h.channels.length;   // sprite: 6 cells of 64 x 128 px per channel row
-    $('#chGal').innerHTML = gm.outcome.map((o, k) => `<figure><div class="sp" role="img" aria-label="${esc(`${DSN[gm.dataset[k]] || gm.dataset[k]} ${o} cell and channel ${ch} map`)}" style="background-image:url(data/gal_${L}.png);background-size:${nc * 100}% ${nr * 100}%;background-position:${k / (nc - 1) * 100}% ${nr > 1 ? sel / (nr - 1) * 100 : 0}%"></div><figcaption>${esc(DSN[gm.dataset[k]] || gm.dataset[k])} · ${esc(o)}</figcaption></figure>`).join('');
+    $('#chGal').innerHTML = gm.outcome.map((o, k) => `<figure><div class="sp" role="img" aria-label="${esc(`${DSN[gm.dataset[k]] || gm.dataset[k]} ${o} cell and channel ${ch} map`)}" style="background-image:url(${imgUrl(`gal_${L}.png`)});background-size:${nc * 100}% ${nr * 100}%;background-position:${k / (nc - 1) * 100}% ${nr > 1 ? sel / (nr - 1) * 100 : 0}%"></div><figcaption>${esc(DSN[gm.dataset[k]] || gm.dataset[k])} · ${esc(o)}</figcaption></figure>`).join('');
   }
   seg($('#cLayer'), v => { L = v; sel = 0; scope = null; render(); });
   seg($('#chScope'), v => { scope = v; detail(); });

@@ -4,8 +4,11 @@ Phase I found three groups of cells that `cpsam_v2` gets wrong: glioma cells at 
 (mostly missed), touching cells (merged), and small cells in the official test set (missed). This
 folder looks inside the model to see where and why those cells are lost.
 
-Interactive page: https://claude.ai/artifact/J3SpVD4Xust5V5bsnFCXVa?sk=jIS1CVG93ySYpT8ZKChqKw (local copy: `page/index.html`,
-needs `page/data/` built by `50_page_data.py`).
+Interactive page: https://claude.ai/artifact/J3SpVD4Xust5V5bsnFCXVa?sk=jIS1CVG93ySYpT8ZKChqKw
+
+Offline: download `page/standalone.html` and open it in a browser; it holds all data and images
+(about 6 MB). `page/index.html` is the same page but loads `page/data/`, which is not in the
+repository and is rebuilt by `50_page_data.py` (that script also rewrites `standalone.html`).
 
 | Step | Script | Question | Technique (course slide) |
 |---|---|---|---|
@@ -16,7 +19,7 @@ needs `page/data/` built by `50_page_data.py`).
 | 4 | `30_channels.py` | Which channels separate the groups and what do they respond to? | effect size per channel, top-activating cells with the channel's map (Neurocartography, Alsallakh et al.) |
 | 5 | `40_attribution.py` | Which pixels decide that a cell is a cell? | Integrated Gradients and Occlusion on the cell-probability output, summarised by cell geometry, and their agreement (Lapuschkin et al., Visagreement). *Run, but not shown on the page: not informative enough for the failures.* |
 | 5b | `45_block24.py` | What does the last encoder block use, cell by cell, for found, missed and merged cells? | gradient × activation at block 24 on random example cells, with the predicted outlines. *Run, but not shown on the page.* |
-| 6 | `50_page_data.py` | — | writes `page/data/` for the interactive page |
+| 6 | `50_page_data.py` | — | writes `page/data/` and the single-file `page/standalone.html` for the interactive page |
 
 ## Rebuild
 

@@ -59,6 +59,7 @@ are rebuilt by each folder's pipeline.
   channels that separate failed from found cells. Details and rebuild steps in
   `phase_II_ai/README.md`.
   Page: https://claude.ai/artifact/J3SpVD4Xust5V5bsnFCXVa?sk=jIS1CVG93ySYpT8ZKChqKw
+  (offline: download `phase_II_ai/page/standalone.html` and open it in a browser)
 
 ## Documentation of AI use
 

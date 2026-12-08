@@ -61,6 +61,9 @@ figure. Explaining it made the AI re-check its numbers, and twice the claim turn
    flag this itself.
 5. **Analyses that do not answer the question.** The attribution and saliency views were
    technically sound but did not help me understand the failures.
+6. **Deliverables that only work on the AI's machine.** The page pushed to GitHub was empty when
+   downloaded, because its data had been excluded from the repository and the AI never tested it
+   from there. Fixed with a single-file version of the page.
 
 ## Best practices
 

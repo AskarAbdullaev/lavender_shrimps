@@ -218,9 +218,24 @@ def channels():
     return out
 
 
+def standalone(datasets, images):
+    """page/standalone.html: index.html with all data and images inline, so one downloaded file works."""
+    import base64
+    html = (PAGE / "index.html").read_text(encoding="utf-8")
+    data = json.dumps(datasets, separators=(",", ":")).replace("</", "<\\/")   # keep "</script>" out of the data
+    imgs = {n: "data:image/png;base64," + base64.b64encode((D / n).read_bytes()).decode() for n in images}
+    inline = f"<script>window.PAGE_DATA={data};\nwindow.PAGE_IMG={json.dumps(imgs)};</script>\n"
+    i = html.index("<script>")
+    out = PAGE / "standalone.html"
+    out.write_text(html[:i] + inline + html[i:], encoding="utf-8")
+    print("standalone.html", f"{out.stat().st_size / 1e6:.1f} MB")
+
+
 def main():
     D.mkdir(parents=True, exist_ok=True)
-    for name, fn in [("layers", layers), ("traj", traj), ("attr", attr), ("channels", channels), ("b24", b24), ("rescale", rescale)]:
+    built = {}
+    # attr() and b24() still exist for the analyses, but their sections are no longer on the page
+    for name, fn in [("layers", layers), ("traj", traj), ("channels", channels), ("rescale", rescale)]:
         try:
             data = fn()
         except FileNotFoundError as e:
@@ -231,6 +246,8 @@ def main():
         # same data as a script, so index.html also works when opened from disk (file:// blocks fetch)
         (D / f"{name}.js").write_text(f"(window.PAGE_DATA=window.PAGE_DATA||{{}})[{json.dumps(name)}]={txt};\n")
         print(name, f"{(D / f'{name}.json').stat().st_size / 1e3:.0f} kB")
+        built[name] = data
+    standalone(built, [f"gal_{L}.png" for L in built.get("channels", {})])
 
 
 if __name__ == "__main__":

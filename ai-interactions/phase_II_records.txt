@@ -167,6 +167,13 @@ how they actually help to understand why the model does not work well on certain
 did not fully understand what the maps showed even with the keys.
 The scripts (40_attribution.py, 45_block24.py) and their results stay in phase_II_ai.
 
+16 Problem I found: after pushing phase_II_ai to GitHub, the downloaded index.html was empty. The
+AI had set up the .gitignore to exclude the generated page data, so the page in the repository
+could not work without rebuilding everything, and it had not checked that the pushed page works
+for someone else. Fix: 50_page_data.py now also writes page/standalone.html, with all data and
+images inside one file (about 6 MB), tested on its own in an empty folder.
+Failure pattern: delivering something that only works on the AI's own machine.
+
 --- Failure patterns (Angelika) ----------------------------------------------
 
 1 Stating results before checking them. Page headings drafted before the data existed (entry 10),
@@ -185,6 +192,9 @@ The scripts (40_attribution.py, 45_block24.py) and their results stay in phase_I
 5 Analyses that are technically sound but do not answer the question. The AI built attribution
   and block-24 saliency views with statistics and keys, but they did not help me understand why
   the model fails on certain images, so I removed them (entry 15).
+6 Deliverables that only work on the AI's own machine. The pushed page was empty when downloaded
+  from GitHub, because the AI had excluded its data from the repository and never tested the page
+  from there (entry 16).
 Counter-example: when its own check looked like a failure, the AI traced the cause instead of
 accepting or dismissing the result (entry 4).
 

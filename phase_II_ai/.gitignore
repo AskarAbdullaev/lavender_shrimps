@@ -1,0 +1,4 @@
+# generated data (rebuild with the pipeline)
+out/
+page/data/
+__pycache__/

@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What cpsam_v2 learned</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a lab report for a VIS4AI group, read by classmates and teachers
+   IDEA a fluorescence microscope view: dark field, cells as glowing points, the same stains on every panel
+   PICTURE the cells' token map, animated through the 24 encoder blocks, beside small multiples of probe accuracy
+   COLOUR black field #07090c; found = DAPI blue, missed = mCherry magenta, merged = amber; own cell yellow, neighbours sky, as in the overlays
+   TYPE Archivo 700 display + Inter text
+   LAYOUT finding and three figures across the top; map left with the probe panels right; on a phone: title, map, slider, panels */
+:root{color-scheme:dark;--bg:#07090c;--panel:#0e1217;--line:#232b35;--ink:#e8edf2;--mute:#9aa6b2;--found:#3d8bff;--miss:#f0459f;--merge:#d08a00;--other:#5d6470;--own:#e0c000;--nb:#5fb4f0;--back:#4a505a}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,50px);font-weight:700;max-width:22ch}
+h2{font-size:clamp(24px,2.6vw,32px);font-weight:700;max-width:34ch}
+h3{font-size:17px;font-weight:600}
+p{margin:.6em 0;max-width:68ch}
+a{color:var(--nb)}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{color:var(--mute);font-size:17px}
+.explain.panel{margin:18px 0 22px;padding:16px 20px;max-width:72ch;font-size:15px}
+.explain h3{margin:0 0 .4em}
+.explain p,.explain li{color:var(--mute)}
+.explain b{color:var(--ink);font-weight:600}
+.explain ol{margin:.5em 0;padding-left:1.3em}
+.explain li{margin:.35em 0}
+.nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);display:flex;gap:4px 22px;flex-wrap:wrap;padding:10px max(5vw,16px);font-size:14px}
+.nav a{color:var(--mute);text-decoration:none;padding:6px 0}
+.nav a:hover,.nav a:focus-visible{color:var(--ink)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px;margin-top:22px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.fig{position:relative;min-height:460px}
+.fig>canvas,.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:10px 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex-wrap:wrap}
+.seg button{all:unset;cursor:pointer;padding:9px 12px;font-size:14px;color:var(--mute);min-height:26px}
+.seg button[aria-pressed=true]{background:#1d2530;color:var(--ink)}
+.seg button:focus-visible,.btn:focus-visible,.hrow:focus-visible,.pm:focus-visible{outline:2px solid var(--nb);outline-offset:-2px}
+.btn{all:unset;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:9px 14px;font-size:14px}
+.btn:hover,.seg button:hover{color:var(--ink);background:#151b23}
+input[type=range]{flex:1 1 220px;accent-color:var(--found);height:44px}
+.lab{font-size:14px;color:var(--mute)}
+.sel{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font:14px Inter,sans-serif;min-height:44px}
+.sel:focus-visible{outline:2px solid var(--nb);outline-offset:1px}
+.cbar{display:inline-flex;align-items:center;gap:8px}
+.legend .cbar i{display:inline-block;width:min(180px,40vw);height:10px;border-radius:2px;margin:0}
+.legend svg{vertical-align:-2px;margin-right:6px}
+.now{font:600 17px Archivo,sans-serif;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.pms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pm{border:1px solid var(--line);border-radius:8px;padding:8px 8px 2px;cursor:pointer;background:var(--panel)}
+.pm[aria-pressed=true]{border-color:var(--ink)}
+.pm h3{font-size:14px;font-weight:600;font-family:Inter,sans-serif;letter-spacing:0}
+.pm svg{display:block;width:100%;height:auto}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+.pm svg text{stroke:var(--panel)}
+.pmsvg text{font-size:12px}
+.bars{display:grid;grid-template-columns:max-content minmax(0,1fr) 3em;gap:6px 10px;align-items:center;font-size:14px;margin-top:8px}
+.bars .t{height:10px;background:#151b23;border-radius:2px;overflow:hidden}
+.bars .t div{height:100%;border-radius:0 3px 3px 0}
+.bars .v{text-align:right;font-variant-numeric:tabular-nums}
+.heat{display:grid;gap:2px;font-size:13px}
+.heat .c{height:20px;border-radius:2px}
+.heat .vl{writing-mode:vertical-rl;transform:rotate(180deg);color:var(--mute);white-space:nowrap;padding-bottom:4px;justify-self:center}
+.heat .rl{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:6px}
+.hrow{display:contents;cursor:pointer}
+.hrow[aria-pressed=true] .rl{color:var(--ink);font-weight:600}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sp{image-rendering:pixelated;background-repeat:no-repeat;border-radius:4px;max-width:100%}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:14px;width:100%}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:500}
+td.up{color:var(--ink);font-weight:600}
+ul{padding-left:1.2em;max-width:72ch}
+li{margin:.35em 0}
+.note{font-size:14px;color:var(--mute)}
+#tip{position:fixed;z-index:9;pointer-events:none;background:#141a22;border:1px solid #344050;border-radius:6px;padding:7px 10px;font-size:13px;line-height:1.4;max-width:280px}
+#status{color:var(--mute);font-size:14px}
+.grid2.even{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid2.chgrid{grid-template-columns:minmax(0,.8fr) minmax(0,1fr)}
+#heat{font-size:11px}
+#heat .c{height:12px}
+#heat .rl{padding-right:4px}
+#heat .vl{font-size:10px;line-height:1}
+.chgal{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.chgal figure{margin:0;font-size:11px;line-height:1.3;color:var(--mute)}
+.chgal .sp{width:100%;aspect-ratio:1/2;image-rendering:pixelated;background-repeat:no-repeat;border-radius:4px}
+@media(max-width:520px){.chgal{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:900px){.grid2,.grid2.even,.grid2.chgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.fig{min-height:340px}.pms{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 4px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:20px"><div class="wrap">
+  <h1>Which cells cpsam_v2 will miss is not decided at the input: it builds up through the encoder's blocks</h1>
+  <p class="lede">Lavender Shrimps, Phase II. We pooled the encoder's tokens over every annotated cell and tested where failures become visible, how the cells group by dataset and outcome, what telling Cellpose another cell size changes, and which channels mark the cells it misses. <span id="status">Loading data…</span></p>
+  <div class="explain panel">
+    <h3>What a "block" is</h3>
+    <p>A block is one layer of the model's image encoder; block 12 of 24 is halfway through it.</p>
+    <ol>
+      <li><b>Patches.</b> Cellpose feeds the model 256×256-pixel tiles and cuts each into 8×8-pixel patches, a 32×32 grid. Each patch becomes a list of 1,024 numbers, called a token.</li>
+      <li><b>24 blocks, one after another.</b> The encoder is SAM's vision transformer, a stack of 24 identical layers. In each block every patch first looks at all the other patches and takes in information from them (attention, e.g. "there is a bright edge next to me"); then a small network reworks each patch's numbers. Early blocks mostly hold local brightness and texture; later blocks hold "is this part of a cell, where is its centre".</li>
+      <li><b>Neck and output.</b> After block 24 a "neck" compresses each patch to 256 numbers, and the model outputs the flows and the cell probability.</li>
+    </ol>
+    <p><b>What we measured.</b> We averaged the patches under each annotated cell at 8 depths: the embedding before block 1, blocks 4, 8, 12, 16, 20 and 24, and the neck. At each depth we tested whether a simple linear classifier can tell the cells the model will miss from the cells it will find, and compared it with the same classifier on plain image measurements (size, contrast, shape). By block 12 the encoder's numbers separate the cells it will miss much better than those measurements do, before the output layers have run. The <a href="#layers">Depth</a> section shows this layer by layer.</p>
+  </div>
+</div></header>
+<nav class="nav" aria-label="Sections"><a href="#layers">Depth</a><a href="#geometry">Group distances</a><a href="#scale">Rescaling glioma</a><a href="#channels">Channels</a></nav>
+
+<section class="band" id="layers"><div class="wrap">
+  <h2>A probe can read which cells will be missed from block 8–12 on, but they only gather into their own regions of the map in the last blocks</h2>
+  <div class="explain panel" style="margin-top:14px">
+    <h3>How to read the map</h3>
+    <p>Each dot is one annotated cell. Its position comes from the model's internal numbers for that cell at the chosen depth (the average of the tokens under the cell, squeezed from 1,024 numbers to 2 with UMAP). Cells that the model represents similarly land close together; the axes themselves have no units or meaning. Every depth is rotated to line up with block 24, so the slider shows cells moving rather than the map flipping.</p>
+    <p>If missed cells (pink) end up in their own region, the model has, at that depth, already grouped them apart from the cells it finds. Set Colour to Dataset: up to block 16 every dataset is its own cloud, so the model first sorts cells by what the images look like. At block 24 the official and breast clouds merge, and inside the merged cloud cells sort by outcome instead; the neighbour-purity bars on the right rise most between blocks 16 and 24. The map shows up to 400 cells per dataset and outcome, so rare failures are over-represented compared with the real data.</p>
+    <p>The map compresses 1,024 numbers to 2 and loses information. The small panels on the right test the full 1,024 numbers directly, which is why they detect the difference earlier (block 8–12) than it becomes visible in the map.</p>
+  </div>
+  <div class="grid2">
+    <div>
+      <div class="ctrl"><button class="btn" id="play" type="button">Play through depth</button><input type="range" id="depth" min="0" max="7" step="1" value="3" aria-label="Encoder depth"><span class="now" id="depthName"></span></div>
+      <div class="fig panel" id="umapBox"><canvas id="umap" aria-label="UMAP of cells at the chosen encoder depth"></canvas></div>
+      <div class="ctrl"><label class="lab" for="colorBy">Colour</label><select id="colorBy" class="sel">
+          <option value="outcome" selected>Outcome</option><option value="dataset">Dataset</option>
+          <option value="diameter">Cell diameter (px)</option><option value="eccentricity">Eccentricity</option><option value="solidity">Solidity</option>
+          <option value="contrast">Contrast to surroundings</option><option value="touching_frac">Share of outline touching other cells</option></select>
+        <span class="lab">Marker</span><div class="seg" id="shapeBy"><button type="button" aria-pressed="false" data-v="outcome">Outcome</button><button type="button" aria-pressed="true" data-v="dataset">Dataset</button><button type="button" aria-pressed="false" data-v="none">Dots</button></div></div>
+      <div class="ctrl"><span class="lab">Show</span><div class="seg" id="dsBy"><button type="button" aria-pressed="true" data-v="all">All</button><button type="button" aria-pressed="false" data-v="official_test">Official</button><button type="button" aria-pressed="false" data-v="breast">Breast</button><button type="button" aria-pressed="false" data-v="flow">Flow</button><button type="button" aria-pressed="false" data-v="glioma">Glioma</button></div></div>
+      <div class="legend" id="umapLegend"></div>
+    </div>
+    <div>
+      <h3>Can a linear probe tell missed from found cells?</h3>
+      <p class="note" style="margin:.2em 0 .6em">x: depth in the encoder, from the patch embedding (emb) through blocks 4–24 to the neck. y: probe AUC, 0.5 = guessing, 1 = perfect (grouped 5-fold cross-validation). Solid line: probe on the cell's tokens. Dashed line: the same probe on 11 image measurements from Phase I. Pink dot: first depth where the tokens beat the image measurements by 0.02. Grey line: the depth shown in the map. Click a panel to highlight its cells.</p>
+      <div class="pms" id="pms"></div>
+      <h3 style="margin-top:18px">Neighbour purity at <span id="knnName"></span></h3>
+      <p class="note" style="margin:.2em 0">Share of a cell's 15 nearest neighbours with the same outcome, divided by chance. Flow is left out: it has fewer than 10 missed or merged cells.</p>
+      <div class="bars" id="knn"></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="geometry" style="background:#0a0d11"><div class="wrap">
+  <h2 id="geoTitle">Cells are grouped by dataset until block 20, then by outcome</h2>
+  <p>Each square is the cosine distance between the average token of two groups of cells (a dataset and an outcome, e.g. "breast · missed"); darker means closer. Both heatmaps show the same distances. Left: rows ordered by dataset, so a dark square block along the diagonal means cells of one dataset sit together whatever their outcome. Right: rows ordered by outcome, so a dark block means cells with the same outcome sit together across datasets. Move the slider: the dark blocks move from the left heatmap to the right one at blocks 20–24. Groups with fewer than 20 cells are left out.</p>
+  <div class="ctrl"><button class="btn" id="geoPlay" type="button">Play through depth</button><input type="range" id="geoDepth" min="0" max="7" step="1" value="3" aria-label="Encoder depth for the heatmaps"><span class="now" id="geoDepthName"></span></div>
+  <div class="grid2 even">
+    <div class="panel"><h3>Ordered by dataset</h3><div class="scroll"><div id="cent"></div></div></div>
+    <div class="panel"><h3>Ordered by outcome</h3><div class="scroll"><div id="cent2"></div></div></div>
+  </div>
+  <div class="legend" style="margin-top:10px"><span><i style="background:#0f1a2a;border:1px solid var(--line)"></i>close</span><span><i style="background:#8fd0ff"></i>far</span><span>Colour is scaled to each depth's largest distance (<span id="centMax"></span>).</span></div>
+  <div class="grid2">
+    <div>
+      <h3 style="margin-top:22px">Dataset first, outcome last</h3>
+      <div class="fig panel" style="min-height:230px;margin-top:8px"><svg id="geoLine" role="img" aria-label="Centroid distances across depth"></svg></div>
+    </div>
+    <div><p class="note" id="geoNote" style="margin-top:56px"></p></div>
+  </div>
+</div></section>
+
+<section class="band" id="scale"><div class="wrap">
+  <h2 id="scaleTitle">Shrinking glioma images toward Cellpose's 30 px cell size turns misses into finds</h2>
+  <p>Glioma cells are about 80 px across, much larger than the 30 px Cellpose was trained on. In Phase I we reran Cellpose telling it the cells are 60, 80, 100 or 120 px, which shrinks the image before it reaches the model. Left: glioma cells (large dots) embedded together with 4,500 reference cells from the other three datasets (faint); step through the scales to watch the same cells move toward where the other datasets' found cells sit. Right: what Cellpose does with all 12,028 glioma cells at each scale.</p>
+  <div class="grid2">
+    <div>
+      <div class="ctrl"><span class="lab">Layer</span><div class="seg" id="tLayer"></div><span class="lab">Scale</span><div class="seg" id="tScale"></div><button class="btn" id="tPlay" type="button">Play</button></div>
+      <div class="fig panel"><canvas id="traj" aria-label="Glioma cells at five scales embedded with reference cells"></canvas></div>
+      <div class="ctrl"><label class="lab"><input type="checkbox" id="tMissed"> Only cells missed at native scale</label></div>
+      <div class="legend"><span><i style="background:var(--found)"></i>found at this scale</span><span><i style="background:var(--miss)"></i>missed</span><span><i style="background:var(--merge)"></i>merged</span><span><i style="background:var(--other)"></i>split or inaccurate</span><span><i style="background:#3d8bff55"></i>reference found</span><span><i style="background:#f0459f55"></i>reference missed</span></div>
+    </div>
+    <div>
+      <h3>Glioma cells found and missed at each scale</h3>
+      <div class="fig panel" style="min-height:340px;margin-top:10px"><svg id="pf" role="img" aria-label="Share of glioma cells found, merged, inaccurate and missed at each scale"></svg></div>
+      <div class="legend" style="margin-top:8px"><span><i style="background:var(--found)"></i>found</span><span><i style="background:var(--merge)"></i>merged</span><span><i style="background:var(--other)"></i>inaccurate or split</span><span><i style="background:var(--miss)"></i>missed</span></div>
+      <p class="note">Native = Cellpose's default, no size given. d = the cell diameter we told Cellpose; a larger d shrinks the image more.</p>
+    </div>
+  </div>
+  <h3 style="margin-top:30px" id="rsTitle">Enlarging the image does not rescue the small cells missed in the official set, and helps breast only a little</h3>
+  <p>The cells missed in the official and breast sets are small (median 14–18 px, against 24–26 px for found cells), so for them the fix would be the opposite of glioma: tell Cellpose the cells are 20 or 15 px, which enlarges the image 1.5× or 2× before it reaches the model. Bars show the share of annotated cells missed, by cell size. If small cells were missed only because they are small, the lighter bars would drop in the left-hand groups.</p>
+  <div class="grid2">
+    <div><div class="fig panel" style="min-height:280px"><svg id="rsOff" role="img" aria-label="Official set: share missed by cell size at native, d 20 and d 15"></svg></div><p class="note" id="rsOffNote"></p></div>
+    <div><div class="fig panel" style="min-height:280px"><svg id="rsBr" role="img" aria-label="Breast set: share missed by cell size at native, d 20 and d 15"></svg></div><p class="note" id="rsBrNote"></p></div>
+  </div>
+  <div class="legend" style="margin-top:8px"><span><i style="background:#5d6672"></i>native</span><span><i style="background:#9aa3ae"></i>d = 20 (image 1.5×)</span><span><i style="background:#e3e7ec"></i>d = 15 (image 2×)</span></div>
+  <p class="note">Move the mouse over any bar in the two charts above to see, for that size group and scale, how many of the cells missed at native are found and how many cells found at native are lost. One scale applies to the whole image, so enlarging can also break large cells in the same image. Even choosing the best of the three scales separately for each image raises official cells found only from 86.8% to 87.6% (breast 96.2% to 97.2%). So in the official set the small cells are not missed because of their size in pixels alone. Flow is left out: it misses 7 cells.</p>
+</div></section>
+
+<section class="band" id="channels" style="background:#0a0d11"><div class="wrap">
+  <h2 id="chTitle">Within each dataset, the block-24 channels that mark missed cells mostly respond to small cells; for glioma they follow none of the measured features</h2>
+  <p>Each token at a block is a list of 1,024 numbers, the channels. Some channels are clearly higher (or lower) on cells the model will miss than on cells it finds. For each failure comparison (for example official missed vs found) we ranked all 1,024 channels by effect size (Cohen's d, failed minus found) and kept the top 4.</p>
+  <div class="explain panel" style="margin-top:10px">
+    <h3>How to read this section</h3>
+    <ol>
+      <li><b>Heatmap, left.</b> One row per channel, one column per dataset · outcome group. Orange: the group's cells activate the channel more than average; blue: less. Look along a row: a good failure channel is orange in the missed column of a dataset and blue in that dataset's correct column (or the reverse). The label "d +3.1" is how far apart missed and found cells are, in standard deviations.</li>
+      <li><b>Click a row.</b> On the right you see which comparisons the channel separates, and what it correlates with among the Phase I cell measurements, within the dataset it separates best. If "diameter" has a long blue bar, the channel is high on small cells, so it is mostly a "small cell" detector.</li>
+      <li><b>The cells that activate it most</b> show what the channel responds to in the image.</li>
+    </ol>
+    <p><b>What it shows.</b> At block 24, 27 of the 42 picked channels correlate most with cell size inside their dataset. For official missed cells it is ρ −0.44 to −0.75: the channels fire on small cells, and small cells are the ones missed. Breast is similar but weaker (mostly −0.3 to −0.5). For the glioma missed-vs-found channels no measured feature goes beyond |ρ| ≈ 0.3, so what the model uses to drop glioma cells is not captured by size, shape or contrast. At block 12 the correlations are weaker and mixed.</p>
+    <p><b>A trap we fell into first.</b> Pooled over all datasets, the same channels seemed to track contrast and elongation. That happens because glioma cells are large, elongated and low-contrast. A channel that only tells glioma apart from the rest then looks like a "contrast channel". Switch to "all datasets pooled" on the right to see the difference.</p>
+  </div>
+  <div class="ctrl"><span class="lab">Layer</span><div class="seg" id="cLayer"></div><div class="legend"><span><i style="background:#4a90e2"></i>below average</span><span><i style="background:#ec6a30"></i>above average</span></div></div>
+  <div class="grid2 chgrid">
+    <div class="panel"><div class="scroll"><div id="heat"></div></div></div>
+    <div><h3 id="chName"></h3><div id="chEff" class="note"></div><div class="ctrl" style="margin:10px 0 6px"><span class="lab">Correlation with cell features, within</span><div class="seg" id="chScope"></div></div><div class="bars" id="chCorr"></div><p class="note" id="chScopeNote" style="margin:.4em 0 0"></p><h3 style="margin-top:16px">Cells that activate it most</h3><p class="note" style="margin:.2em 0">Top: input tile, own cell outlined. Bottom: the channel's token map.</p><div class="chgal" id="chGal"></div></div>
+  </div>
+  <p class="note" id="chEmpty" hidden>The channel analysis is still running; this section fills in on the next update.</p>
+</div></section>
+
+<div id="tip" hidden></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COL = {correct:'#3d8bff', missed:'#f0459f', merged:'#d08a00'};
+const OTHER = '#5d6470';
+const DSC = {official_test:'#3d9ed6', breast:'#d98a00', flow:'#c0679b', glioma:'#00936b'};   // validated: dark surface, CVD
+const VIR = ['#440154','#472d7b','#3b528b','#2c728e','#21918c','#28ae80','#5ec962','#addc30','#fde725'];
+function viridis(t) {   // darkest tenth dropped so low values stay visible on the dark panel
+  t = 0.1 + 0.9 * Math.max(0, Math.min(1, t)); const x = t * (VIR.length - 1), i = Math.min(VIR.length - 2, Math.floor(x)), k = x - i;
+  const a = VIR[i].match(/\w\w/g).map(h => parseInt(h, 16)), b = VIR[i + 1].match(/\w\w/g).map(h => parseInt(h, 16));
+  return `rgb(${a.map((v, j) => Math.round(v + (b[j] - v) * k)).join(',')})`;
+}
+const FEAT = {diameter: {name: 'cell diameter', unit: ' px', log: true}, eccentricity: {name: 'eccentricity'}, solidity: {name: 'solidity'},
+  contrast: {name: 'contrast to surroundings'}, touching_frac: {name: 'share of outline touching other cells'}};
+const SHAPE_OUT = {correct: 0, missed: 1, merged: 2}, SHAPE_DS = {official_test: 0, breast: 1, flow: 2, glioma: 3};
+function mark(g, k, x, y, r) {   // 0 circle, 1 triangle, 2 square, 3 diamond
+  g.beginPath();
+  if (k === 1) { g.moveTo(x, y - r * 1.25); g.lineTo(x + r * 1.1, y + r * .75); g.lineTo(x - r * 1.1, y + r * .75); g.closePath(); }
+  else if (k === 2) g.rect(x - r * .85, y - r * .85, r * 1.7, r * 1.7);
+  else if (k === 3) { g.moveTo(x, y - r * 1.2); g.lineTo(x + r * 1.2, y); g.lineTo(x, y + r * 1.2); g.lineTo(x - r * 1.2, y); g.closePath(); }
+  else g.arc(x, y, r, 0, 7);
+  g.fill();
+}
+const markSvg = (k, c) => { const p = {0: '<circle cx="6" cy="6" r="4.5"/>', 1: '<path d="M6 1 11 10H1z"/>', 2: '<rect x="2" y="2" width="8" height="8"/>', 3: '<path d="M6 .5 11.5 6 6 11.5 .5 6z"/>'}[k];
+  return `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="fill:${c}">${p}</svg>`; };
+const oc = o => COL[o] || OTHER;
+const DSN = {official_test:'official', breast:'breast', flow:'flow', glioma:'glioma'};
+const LN = {embed:'patch embedding', b04:'block 4', b08:'block 8', b12:'block 12', b16:'block 16', b20:'block 20', b24:'block 24', neck:'neck'};
+const SCN = {native:'native', d60:'d = 60', d80:'d = 80', d100:'d = 100', d120:'d = 120'};
+const SCALES = ['native', 'd60', 'd80', 'd100', 'd120'];
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const pct = v => Math.round(v * 100) + '%';
+const f2 = v => v == null ? '–' : v.toFixed(2);
+
+const tip = $('#tip');
+function showTip(e, html) {
+  tip.innerHTML = html; tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+const hideTip = () => { tip.hidden = true; };
+document.addEventListener('mousemove', e => {
+  const t = e.target.closest && e.target.closest('[data-tip]');
+  if (t) showTip(e, t.dataset.tip); else if (e.target.tagName !== 'CANVAS') hideTip();
+});
+
+function seg(el, cb) {
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    for (const x of el.querySelectorAll('button')) x.setAttribute('aria-pressed', x === b);
+    cb(b.dataset.v);
+  });
+}
+function fit(cv) {
+  const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+  cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+  const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0);
+  return [g, r.width, r.height];
+}
+
+let loaded = 0;
+// Opened from disk (file://), the browser blocks fetch; data/<name>.js carries the same data as a script.
+function loadScript(name) {
+  return new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    s.src = 'data/' + name + '.js';
+    s.onload = () => (window.PAGE_DATA && window.PAGE_DATA[name] !== undefined) ? ok(window.PAGE_DATA[name]) : fail(new Error(name));
+    s.onerror = () => fail(new Error(name));
+    document.head.appendChild(s);
+  });
+}
+async function load(name) {
+  if (location.protocol === 'file:') return loadScript(name);
+  const url = 'data/' + name + '.json';
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + ' ' + r.status);
+  const rd = r.body.getReader(), parts = [];
+  for (;;) {
+    const {done, value} = await rd.read(); if (done) break;
+    parts.push(value); loaded += value.length;
+    $('#status').textContent = 'Loading data… ' + (loaded / 1e6).toFixed(1) + ' MB';
+  }
+  return JSON.parse(await new Blob(parts).text());
+}
+
+function contrastName(c) {
+  const [head] = c.split(':');
+  const ds = DSN[head.split(' ')[0]] || head;
+  const small = head.includes('small') ? ' small cells' : '';
+  const what = c.includes('merged') ? 'merged vs correct, touching' : 'missed vs correct';
+  return ds[0].toUpperCase() + ds.slice(1) + small + ': ' + what;
+}
+function contrastTest(c) {
+  const [head] = c.split(':'), ds = head.split(' ')[0], small = head.includes('small'), merged = c.includes('merged');
+  return (P, i) => P.dataset[i] === ds && (!small || P.size[i] === 'small') &&
+    (merged ? P.touching[i] === 1 && (P.outcome[i] === 'merged' || P.outcome[i] === 'correct')
+            : (P.outcome[i] === 'missed' || P.outcome[i] === 'correct'));
+}
+
+Promise.all(['layers', 'traj', 'channels', 'rescale'].map(n => load(n).catch(e => { console.error('data load failed:', n, e); return null; }))).then(([L, T, CH, R]) => {
+  const missing = ['layers', 'traj', 'channels', 'rescale'].filter((n, i) => ![L, T, CH, R][i]);
+  $('#status').textContent = missing.length
+    ? 'Could not load ' + missing.join(', ') + ' from the data folder next to this page, so those figures stay empty. Rebuild it with pipeline/50_page_data.py.'
+    : '';
+  if (missing.length) $('#status').style.color = 'var(--miss)';
+  if (L) layers(L);
+  if (T) traj(T);
+  if (CH && Object.keys(CH).length) channels(CH); else $('#chEmpty').hidden = false;
+  if (R) rescaleOther(R);
+});
+
+/* ---------- headline figures ---------- */
+function crossing(L, c) {
+  const rows = L.probes.filter(p => p.contrast === c);
+  const base = rows.find(p => p.layer === 'input features').auc;
+  const enc = L.layers.map(l => rows.find(p => p.layer === l));
+  const i = enc.findIndex(p => p && p.auc >= base + 0.02);
+  return {base, enc, i};
+}
+/* ---------- layers: UMAP + probe panels + kNN ---------- */
+function layers(L) {
+  const P = L.points, N = P.dataset.length, LAY = L.layers;
+  const ext = LAY.map(l => [Math.max(...P.xy[l][0]), Math.max(...P.xy[l][1])]);
+  const prio = o => ({correct: 1, merged: 3, missed: 4}[o] || 2);
+  const order = [...Array(N).keys()].sort((a, b) => prio(P.outcome[a]) - prio(P.outcome[b]));
+  const S = {cur: 3, target: 3, color: 'outcome', shape: 'dataset', ds: 'all', con: null};
+  // fixed colour domains (2nd-98th percentile over all cells) so a filter never repaints the survivors
+  const DOM = {};
+  for (const f in FEAT) {
+    const tf = v => FEAT[f].log ? Math.log(v) : v, vals = P[f].filter(v => v != null).map(tf).sort((a, b) => a - b);
+    DOM[f] = {lo: vals[Math.floor(vals.length * .02)], hi: vals[Math.floor(vals.length * .98)], tf};
+  }
+  function colorOf(i) {
+    if (S.color === 'outcome') return oc(P.outcome[i]);
+    if (S.color === 'dataset') return DSC[P.dataset[i]];
+    const v = P[S.color][i]; if (v == null) return OTHER;
+    const d = DOM[S.color]; return viridis((d.tf(v) - d.lo) / (d.hi - d.lo));
+  }
+  const shapeOf = i => S.shape === 'outcome' ? (SHAPE_OUT[P.outcome[i]] ?? 3) : S.shape === 'dataset' ? SHAPE_DS[P.dataset[i]] : 0;
+  const sx = new Float32Array(N), sy = new Float32Array(N), vis = new Uint8Array(N);
+  const cv = $('#umap');
+  let raf = 0, test = null;
+
+  function draw() {
+    const [g, W, H] = fit(cv), a = Math.floor(S.cur), b = Math.min(a + 1, LAY.length - 1), t = S.cur - a;
+    const ex = ext[a][0] * (1 - t) + ext[b][0] * t, ey = ext[a][1] * (1 - t) + ext[b][1] * t, m = 14;
+    const s = Math.min((W - 2 * m) / ex, (H - 2 * m) / ey), ox = (W - ex * s) / 2, oy = (H - ey * s) / 2;
+    const XA = P.xy[LAY[a]], XB = P.xy[LAY[b]];
+    for (let i = 0; i < N; i++) {
+      sx[i] = ox + (XA[0][i] * (1 - t) + XB[0][i] * t) * s;
+      sy[i] = oy + (XA[1][i] * (1 - t) + XB[1][i] * t) * s;
+      vis[i] = (S.ds === 'all' || P.dataset[i] === S.ds) && (!test || test(P, i)) ? 1 : 0;
+    }
+    g.clearRect(0, 0, W, H);
+    g.fillStyle = '#2a313b';
+    for (const i of order) if (!vis[i]) { g.fillRect(sx[i] - 1, sy[i] - 1, 2, 2); }
+    const r = S.shape === 'none' ? 2.3 : 2.9;
+    for (const i of order) if (vis[i]) {
+      g.fillStyle = colorOf(i);
+      g.globalAlpha = P.outcome[i] === 'correct' && S.color === 'outcome' ? 0.55 : 0.9;
+      mark(g, shapeOf(i), sx[i], sy[i], r);
+    }
+    g.globalAlpha = 1;
+  }
+  function animate(to) {
+    S.target = to; cancelAnimationFrame(raf);
+    if (reduce) { S.cur = to; draw(); return; }
+    const from = S.cur, t0 = performance.now(), dur = 350 * Math.max(1, Math.abs(to - from));
+    const step = now => { const k = Math.min(1, (now - t0) / dur), e = k < .5 ? 2 * k * k : 1 - ((-2 * k + 2) ** 2) / 2; S.cur = from + (to - from) * e; draw(); if (k < 1) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+  }
+  const ro = new ResizeObserver(draw); ro.observe(cv);
+  cv.addEventListener('mousemove', e => {
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    let best = -1, bd = 64;
+    for (let i = 0; i < N; i++) if (vis[i]) { const d = (sx[i] - x) ** 2 + (sy[i] - y) ** 2; if (d < bd) { bd = d; best = i; } }
+    if (best < 0) return hideTip();
+    const fv = f => P[f][best] == null ? '–' : (+P[f][best]).toFixed(f === 'diameter' ? 0 : 2);
+    showTip(e, `<b>${esc(DSN[P.dataset[best]])} · ${esc(P.outcome[best])}</b><br>diameter ${fv('diameter')} px · eccentricity ${fv('eccentricity')}<br>solidity ${fv('solidity')} · contrast ${fv('contrast')} · touching ${fv('touching_frac')}`);
+  });
+  cv.addEventListener('mouseleave', hideTip);
+
+  const OUTN = [['correct', 'found (correct)'], ['missed', 'missed'], ['merged', 'merged'], ['other', 'split or inaccurate']];
+  const DSL = [['official_test', 'official'], ['breast', 'breast'], ['flow', 'flow'], ['glioma', 'glioma']];
+  function legend() {
+    const ink = '#9aa6b2', parts = [];
+    const shp = S.shape === 'outcome' ? Object.fromEntries(OUTN.map(([k], j) => [k, SHAPE_OUT[k] ?? 3])) : S.shape === 'dataset' ? SHAPE_DS : {};
+    if (S.color === 'outcome') parts.push(...OUTN.map(([k, n]) => [S.shape === 'outcome' ? shp[k] : 0, COL[k] || OTHER, n]));
+    else if (S.color === 'dataset') parts.push(...DSL.map(([k, n]) => [S.shape === 'dataset' ? shp[k] : 0, DSC[k], n]));
+    else {
+      const d = DOM[S.color], F = FEAT[S.color], inv = v => F.log ? Math.exp(v) : v, fmt = v => F.log ? Math.round(inv(v)) : (+inv(v)).toFixed(2);
+      const grad = Array.from({length: 9}, (_, j) => viridis(j / 8)).join(',');
+      parts.push(`<span class="cbar">${esc(F.name)}${F.log ? ' (log scale)' : ''}: <span>${fmt(d.lo)}${F.unit || ''}</span><i style="background:linear-gradient(90deg,${grad})"></i><span>${fmt(d.hi)}${F.unit || ''}</span></span>`);
+    }
+    // shapes not already explained by colour
+    if (S.shape === 'outcome' && S.color !== 'outcome') parts.push(...OUTN.map(([k, n]) => [shp[k], ink, n]));
+    if (S.shape === 'dataset' && S.color !== 'dataset') parts.push(...DSL.map(([k, n]) => [shp[k], ink, n]));
+    $('#umapLegend').innerHTML = parts.map(x => typeof x === 'string' ? x : `<span>${markSvg(x[0], x[1])}${esc(x[2])}</span>`).join('') +
+      (test || S.ds !== 'all' ? `<span>${markSvg(0, '#2a313b')}not selected</span>` : '');
+  }
+  $('#colorBy').addEventListener('change', e => { S.color = e.target.value; legend(); draw(); });
+  seg($('#shapeBy'), v => { S.shape = v; legend(); draw(); });
+  seg($('#dsBy'), v => { S.ds = v; legend(); draw(); });
+
+  const contrasts = [...new Set(L.probes.map(p => p.contrast))].sort((a, b) => (a.includes('merged') - b.includes('merged')) || a.localeCompare(b));
+  function panel(c, W) {   // drawn at its real pixel width so the labels keep their size
+    const {base, enc, i: cx} = crossing(L, c), H = 150, ml = 34, mr = 16, mt = 18, mb = 32;
+    const lo = Math.min(0.4, ...enc.map(p => p.auc)), x = i => ml + i * (W - ml - mr) / (LAY.length - 1), y = v => mt + (1 - (v - lo) / (1 - lo)) * (H - mt - mb);
+    const path = enc.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p.auc).toFixed(1)).join('');
+    const now = Math.round(S.target), tick = l => l === 'embed' ? 'emb' : l === 'neck' ? 'neck' : String(+l.slice(1));
+    const yt = [0.5, 0.75, 1].filter(v => v >= lo);
+    return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true" class="pmsvg">
+      ${yt.map(v => `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" stroke="#1b222b" ${v === 0.5 ? 'stroke-dasharray="1 3" style="stroke:#4a5562"' : ''}/><text x="${ml - 4}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('')}
+      <text x="2" y="10">AUC</text>
+      <line x1="${x(now)}" x2="${x(now)}" y1="${mt}" y2="${H - mb}" stroke="#4a5562"/>
+      <line x1="${ml}" x2="${W - mr}" y1="${y(base)}" y2="${y(base)}" stroke="#9aa6b2" stroke-dasharray="4 3"/>
+      <path d="${path}" fill="none" stroke="#e8edf2" stroke-width="2"/>
+      ${enc.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.auc)}" r="${i === cx ? 4.5 : 3}" fill="${i === cx ? COL.missed : '#e8edf2'}" data-tip="${esc(`<b>${LN[LAY[i]]}</b><br>AUC ${f2(p.auc)} ± ${f2(p.auc_sd)}<br>image measurements ${f2(base)}`)}"/>`).join('')}
+      ${LAY.map((l, i) => (W >= 250 || i % 2 === 0) ? `<text x="${x(i)}" y="${H - 15}" text-anchor="middle" ${i === cx ? 'style="fill:var(--ink)"' : ''}>${tick(l)}</text>` : '').join('')}
+      <text x="${(ml + W - mr) / 2}" y="${H - 2}" text-anchor="middle">block</text></svg>`;
+  }
+  let pmW = 0;
+  new ResizeObserver(() => { if ($('#pms').clientWidth !== pmW) panels(); }).observe($('#pms'));
+  function panels() {
+    const el = $('#pms'), cols = getComputedStyle(el).gridTemplateColumns.split(' ').length, W = Math.max(160, Math.floor((el.clientWidth - 10 * (cols - 1)) / cols) - 18);
+    pmW = el.clientWidth;
+    el.innerHTML = contrasts.map(c => `<div class="pm" role="button" tabindex="0" aria-pressed="${S.con === c}" data-c="${esc(c)}"><h3>${esc(contrastName(c))}</h3>${panel(c, W)}</div>`).join('');
+  }
+  $('#pms').addEventListener('click', e => {
+    const p = e.target.closest('.pm'); if (!p) return;
+    S.con = S.con === p.dataset.c ? null : p.dataset.c; test = S.con ? contrastTest(S.con) : null;
+    panels(); legend(); draw();
+  });
+  $('#pms').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('pm')) { e.preventDefault(); e.target.click(); } });
+
+  const knnMax = Math.max(...L.knn.filter(k => k.dataset !== 'flow' && (k.outcome === 'missed' || k.outcome === 'merged')).map(k => k.purity / k.chance));
+  function knn(l) {
+    const rows = [];
+    for (const ds of ['official_test', 'breast', 'glioma']) for (const o of ['missed', 'merged']) {
+      const k = L.knn.find(r => r.layer === l && r.dataset === ds && r.outcome === o); if (!k) continue;
+      const v = k.purity / k.chance;
+      rows.push(`<span>${DSN[ds]} · ${o}</span><div class="t" data-tip="${esc(`purity ${pct(k.purity)}, chance ${pct(k.chance)}`)}"><div style="width:${(v / knnMax * 100).toFixed(1)}%;background:${COL[o]}"></div></div><span class="v">${v.toFixed(1)}×</span>`);
+    }
+    $('#knn').innerHTML = rows.join('');
+  }
+  const DSO = ['official_test', 'breast', 'flow', 'glioma'], OUTO = ['correct', 'missed', 'merged', 'inaccurate', 'split'];
+  function heat(C, keep, mx) {
+    const nm = gname => { const [d, o] = gname.split('|'); return DSN[d] + ' · ' + o; };
+    const col = v => { const t = Math.sqrt(v / (mx || 1)); const a = [15, 26, 42], b = [143, 208, 255]; return `rgb(${a.map((x, k) => Math.round(x + (b[k] - x) * t)).join(',')})`; };
+    let h = `<div class="heat" style="grid-template-columns:max-content repeat(${keep.length},minmax(14px,1fr))">`;
+    keep.forEach(([gi, i]) => {
+      h += `<span class="rl">${esc(nm(gi))}</span>` + keep.map(([gj, j]) => `<div class="c" style="background:${col(C.dist[i][j])}" data-tip="${esc(`<b>${esc(nm(gi))}</b> to <b>${esc(nm(gj))}</b><br>cosine distance ${C.dist[i][j].toFixed(4)}`)}"></div>`).join('');
+    });
+    return h + '<span></span>' + keep.map(([gj]) => `<span class="vl">${esc(nm(gj))}</span>`).join('') + '</div>';
+  }
+  function cent(l) {
+    const C = L.centroids[l], cnt = {};
+    for (let i = 0; i < N; i++) { const k = P.dataset[i] + '|' + P.outcome[i]; cnt[k] = (cnt[k] || 0) + 1; }
+    const keep = C.groups.map((gname, i) => [gname, i]).filter(([gname]) => (cnt[gname] || 0) >= 20);
+    let mx = 0; for (const [, i] of keep) for (const [, j] of keep) mx = Math.max(mx, C.dist[i][j]);
+    const key = (g, first) => { const [d, o] = g.split('|'), a = DSO.indexOf(d), b = OUTO.indexOf(o); return first === 'ds' ? a * 10 + b : b * 10 + a; };
+    $('#cent').innerHTML = heat(C, [...keep].sort((p, q) => key(p[0], 'ds') - key(q[0], 'ds')), mx);
+    $('#cent2').innerHTML = heat(C, [...keep].sort((p, q) => key(p[0], 'out') - key(q[0], 'out')), mx);
+    $('#centMax').textContent = mx.toFixed(3);
+  }
+  const geo = (() => {
+    const ix = (C, k) => C.groups.indexOf(k), dsets = ['official_test', 'breast', 'glioma'], all4 = ['official_test', 'breast', 'glioma', 'flow'];
+    return LAY.map(l => { const C = L.centroids[l], m = a => a.reduce((x, y) => x + y, 0) / a.length;
+      const w = m(dsets.map(d => C.dist[ix(C, d + '|missed')][ix(C, d + '|correct')]));
+      const b = m(all4.flatMap((a, i) => all4.slice(i + 1).map(c => C.dist[ix(C, a + '|correct')][ix(C, c + '|correct')])));
+      return [w, b]; });
+  })();
+  const gsvg = $('#geoLine');
+  function geoLine() {
+    const W = gsvg.clientWidth, H = gsvg.clientHeight, ml = 40, mr = W < 520 ? 110 : 170, mt = 12, mb = 26, now = Math.round(+$('#geoDepth').value);
+    const ym = Math.max(...geo.flat()) * 1.08, x = i => ml + i * (W - ml - mr) / (LAY.length - 1), y = v => mt + (1 - v / ym) * (H - mt - mb);
+    const ln = (k, col, lab) => `<path d="${geo.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v[k]).toFixed(1)).join('')}" fill="none" stroke="${col}" stroke-width="2"/>` +
+      geo.map((v, i) => `<circle cx="${x(i)}" cy="${y(v[k])}" r="${i === now ? 4.5 : 3}" fill="${col}" data-tip="${esc(`<b>${lab}</b><br>${LN[LAY[i]]}: ${v[k].toFixed(3)}`)}"/>`).join('') +
+      `<text x="${x(LAY.length - 1) + 8}" y="${y(geo[LAY.length - 1][k]) + 4}" style="fill:${col}">${lab}</text>`;
+    gsvg.innerHTML = [0, .2, .4].filter(v => v < ym).map(v => `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" stroke="#1b222b"/><text x="${ml - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('') +
+      `<line x1="${x(now)}" x2="${x(now)}" y1="${mt}" y2="${H - mb}" stroke="#4a5562"/>` +
+      `<text x="${ml}" y="${H - 6}">embed</text><text x="${x(LAY.length - 1)}" y="${H - 6}" text-anchor="end">neck</text>` +
+      ln(1, '#9aa6b2', W < 520 ? 'between datasets' : 'found cells, between datasets') + ln(0, COL.missed, W < 520 ? 'missed vs found' : 'missed vs found, same dataset');
+    const cross = geo.findIndex(v => v[0] > v[1]);
+    $('#geoNote').textContent = `Mean cosine distance between centroids. Within a dataset, missed and found cells are ${pct(geo[0][0] / geo[0][1])} as far apart as different datasets at the patch embedding, ${pct(geo[3][0] / geo[3][1])} at block 12` + (cross >= 0 ? `, and further apart than the datasets from ${LN[LAY[cross]]} on.` : '.');
+  }
+  const ro3 = new ResizeObserver(geoLine); ro3.observe(gsvg);
+  function setDepth(i) {
+    $('#depthName').textContent = LN[LAY[i]]; $('#knnName').textContent = LN[LAY[i]];
+    animate(i); S.target = i; panels(); knn(LAY[i]);
+  }
+  function setGeo(i) { $('#geoDepthName').textContent = LN[LAY[i]]; cent(LAY[i]); geoLine(); }
+  $('#geoDepth').addEventListener('input', e => setGeo(+e.target.value));
+  let gtimer = 0;
+  $('#geoPlay').addEventListener('click', () => {
+    clearInterval(gtimer); let i = 0; $('#geoDepth').value = 0; setGeo(0);
+    gtimer = setInterval(() => { i++; if (i >= LAY.length) return clearInterval(gtimer); $('#geoDepth').value = i; setGeo(i); }, 1100);
+  });
+  $('#depth').addEventListener('input', e => setDepth(+e.target.value));
+  let timer = 0;
+  $('#play').addEventListener('click', () => {
+    clearInterval(timer); let i = 0; $('#depth').value = 0; setDepth(0);
+    timer = setInterval(() => { i++; if (i >= LAY.length) return clearInterval(timer); $('#depth').value = i; setDepth(i); }, reduce ? 900 : 1100);
+  });
+  legend(); setDepth(3); setGeo(3);
+}
+
+/* ---------- rescaling glioma ---------- */
+function traj(T) {
+  const layersT = Object.keys(T.maps);
+  const S = {layer: layersT.includes('b24') ? 'b24' : layersT[0], sc: 0, onlyMissed: false};
+  $('#tLayer').innerHTML = layersT.map(l => `<button type="button" aria-pressed="${l === S.layer}" data-v="${l}">${esc(LN[l] || l)}</button>`).join('');
+  $('#tScale').innerHTML = SCALES.map((s, i) => `<button type="button" aria-pressed="${i === 0}" data-v="${i}">${esc(SCN[s])}</button>`).join('');
+  const prep = {};
+  function get(l) {
+    if (prep[l]) return prep[l];
+    const m = T.maps[l], ref = [], cells = new Map();
+    for (let i = 0; i < m.x.length; i++) {
+      if (m.kind[i] === 'reference') ref.push(i);
+      else { if (!cells.has(m.cell[i])) cells.set(m.cell[i], SCALES.map(() => -1)); cells.get(m.cell[i])[SCALES.indexOf(m.scale[i])] = i; }
+    }
+    const gl = [...cells.values()].filter(a => a.every(v => v >= 0));
+    return (prep[l] = {m, ref, gl, ex: Math.max(...m.x), ey: Math.max(...m.y)});
+  }
+  const cv = $('#traj'); let raf = 0, pts = [];
+  function draw() {
+    const {m, ref, gl, ex, ey} = get(S.layer), [g, W, H] = fit(cv), mg = 14;
+    const s = Math.min((W - 2 * mg) / ex, (H - 2 * mg) / ey), ox = (W - ex * s) / 2, oy = (H - ey * s) / 2;
+    g.clearRect(0, 0, W, H);
+    for (const i of ref) { g.fillStyle = m.outcome[i] === 'missed' ? '#f0459f40' : m.outcome[i] === 'correct' ? '#3d8bff40' : '#5d647040'; g.fillRect(ox + m.x[i] * s - 1, oy + m.y[i] * s - 1, 2, 2); }
+    const a = Math.floor(S.sc), b = Math.min(a + 1, SCALES.length - 1), t = S.sc - a, now = Math.round(S.sc);
+    pts = [];
+    const sorted = gl.filter(c => !S.onlyMissed || m.outcome[c[0]] === 'missed').sort((p, q) => (m.outcome[p[now]] === 'correct') - (m.outcome[q[now]] === 'correct'));
+    for (const c of sorted) {
+      const x = ox + (m.x[c[a]] * (1 - t) + m.x[c[b]] * t) * s, y = oy + (m.y[c[a]] * (1 - t) + m.y[c[b]] * t) * s, o = m.outcome[c[now]];
+      g.fillStyle = oc(o); g.globalAlpha = .85; g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill();
+      pts.push([x, y, c]);
+    }
+    g.globalAlpha = 1;
+  }
+  function go(to) {
+    cancelAnimationFrame(raf);
+    if (reduce) { S.sc = to; draw(); return; }
+    const from = S.sc, t0 = performance.now(), dur = 600 * Math.max(1, Math.abs(to - from));
+    const step = now => { const k = Math.min(1, (now - t0) / dur); S.sc = from + (to - from) * (k < .5 ? 2 * k * k : 1 - ((-2 * k + 2) ** 2) / 2); draw(); if (k < 1) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+  }
+  const ro = new ResizeObserver(draw); ro.observe(cv);
+  cv.addEventListener('mousemove', e => {
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, m = get(S.layer).m;
+    let best = null, bd = 64;
+    for (const p of pts) { const d = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d < bd) { bd = d; best = p; } }
+    if (!best) return hideTip();
+    showTip(e, `<b>glioma cell</b><br>${SCALES.map((s, k) => `${SCN[s]}: ${esc(m.outcome[best[2][k]])}`).join('<br>')}`);
+  });
+  cv.addEventListener('mouseleave', hideTip);
+  seg($('#tLayer'), v => { S.layer = v; draw(); });
+  seg($('#tScale'), v => go(+v));
+  $('#tMissed').addEventListener('change', e => { S.onlyMissed = e.target.checked; draw(); });
+  let timer = 0;
+  $('#tPlay').addEventListener('click', () => {
+    clearInterval(timer); let i = 0; S.sc = 0; draw();
+    const btns = [...$('#tScale').querySelectorAll('button')];
+    const mark = k => btns.forEach((x, j) => x.setAttribute('aria-pressed', j === k));
+    mark(0);
+    timer = setInterval(() => { i++; if (i > SCALES.length - 1) return clearInterval(timer); mark(i); go(i); }, reduce ? 900 : 1300);
+  });
+
+  const svg = $('#pf');
+  function chart() {   // 100% stacked bars of the Phase I outcomes of all glioma cells
+    const W = svg.clientWidth, H = svg.clientHeight, ml = 44, mr = 8, mt = 10, mb = 34, C = T.counts;
+    const segs = [['correct', 'found', COL.correct], ['merged', 'merged', COL.merged], ['other', 'inaccurate or split', OTHER], ['missed', 'missed', COL.missed]];
+    const bw = Math.min(90, (W - ml - mr) / SCALES.length * 0.62), cx = i => ml + (i + 0.5) * (W - ml - mr) / SCALES.length, y = v => mt + (1 - v) * (H - mt - mb);
+    let h = [0, .25, .5, .75, 1].map(v => `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" stroke="#1b222b"/><text x="${ml - 6}" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`).join('');
+    SCALES.forEach((sc, i) => {
+      const c = C[sc], n = Object.values(c).reduce((a, b) => a + b, 0), val = k => k === 'other' ? (c.inaccurate || 0) + (c.split || 0) : (c[k] || 0);
+      let acc = 0;
+      for (const [k, name, col] of segs) {
+        const v = val(k) / n, y0 = y(acc), y1 = y(acc + v); acc += v;
+        h += `<rect x="${cx(i) - bw / 2}" y="${y1 + 1}" width="${bw}" height="${Math.max(0, y0 - y1 - 2)}" fill="${col}" rx="2" data-tip="${esc(`<b>${SCN[sc]}</b>: ${name}<br>${val(k).toLocaleString('en')} of ${n.toLocaleString('en')} cells (${pct(v)})`)}"/>`;
+        if ((k === 'correct' || k === 'missed') && y0 - y1 > 18) h += `<text x="${cx(i)}" y="${(y0 + y1) / 2 + 4}" text-anchor="middle" style="fill:#07090c;stroke:none;font-weight:600">${pct(v)}</text>`;
+      }
+      h += `<text x="${cx(i)}" y="${H - 12}" text-anchor="middle">${SCN[sc]}</text>`;
+    });
+    svg.innerHTML = h;
+  }
+  const ro2 = new ResizeObserver(chart); ro2.observe(svg);
+}
+
+/* ---------- rescaling the other datasets ---------- */
+function rescaleOther(R) {
+  const p1 = v => (v * 100).toFixed(1) + '%';
+  const SC = [['native', '#5d6672'], ['d20', '#9aa3ae'], ['d15', '#e3e7ec']];
+  const BINS = ['<15 px', '15-20 px', '20-30 px', '30-60 px', '>60 px'];
+  function panel(svg, note, ds) {
+    const rows = R.filter(r => r.dataset === ds), get = (sc, size) => rows.find(r => r.scale === sc && r.size === size);
+    const bins = BINS.filter(b => get('d20', b) && get('d20', b).n >= 100);
+    const all15 = get('d15', 'all'), all20 = get('d20', 'all');
+    note.textContent = `All ${DSN[ds]} cells: found ${p1(all15.found_native)} at native, ${p1(all20.found_scaled)} at d = 20, ${p1(all15.found_scaled)} at d = 15. Of the ${all15.n_missed_native} cells missed at native, d = 15 finds ${p1(all15.rescued_missed)}, but it loses ${p1(all15.lost_found)} of the cells found at native (${Math.round(all15.lost_found * all15.n_found_native)} cells).`;
+    function draw() {
+      const W = svg.clientWidth, H = svg.clientHeight, ml = 42, mr = 8, mt = 22, mb = 40;
+      const vmax = Math.max(0.05, ...bins.flatMap(b => [get('d20', b).missed_native, get('d20', b).missed_scaled, get('d15', b).missed_scaled])) * 1.12;
+      const y = v => mt + (1 - v / vmax) * (H - mt - mb), gw = (W - ml - mr) / bins.length, bw = Math.min(26, gw * 0.24);
+      const step = vmax > .2 ? .1 : .05;
+      let h = `<text x="${ml}" y="13" style="font-weight:600;fill:var(--ink)">${esc(DSN[ds][0].toUpperCase() + DSN[ds].slice(1))}: share of cells missed</text>`;
+      for (let v = 0; v <= vmax + 1e-9; v += step) h += `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" stroke="#1b222b"/><text x="${ml - 6}" y="${y(v) + 4}" text-anchor="end">${Math.round(v * 100)}%</text>`;
+      bins.forEach((b, i) => {
+        const cx = ml + (i + 0.5) * gw;
+        SC.forEach(([sc, col], k) => {
+          const r = sc === 'native' ? get('d20', b) : get(sc, b), v = sc === 'native' ? r.missed_native : r.missed_scaled, x = cx + (k - 1) * (bw + 2) - bw / 2;
+          const tip = sc === 'native' ? `<b>${esc(b)}, native</b><br>missed ${p1(v)} of ${r.n.toLocaleString('en')} cells`
+            : `<b>${esc(b)}, ${esc(SCN[sc] || sc.replace('d', 'd = '))}</b><br>missed ${p1(v)} of ${r.n.toLocaleString('en')} cells (native ${p1(r.missed_native)})<br>of ${r.n_missed_native} missed at native: ${p1(r.rescued_missed)} now found<br>of ${r.n_found_native.toLocaleString('en')} found at native: ${p1(r.lost_found)} now lost`;
+          h += `<rect x="${x}" y="${y(v)}" width="${bw}" height="${Math.max(0, y(0) - y(v))}" rx="2" fill="${col}" data-tip="${esc(tip)}"/>`;
+        });
+        h += `<text x="${cx}" y="${H - 22}" text-anchor="middle">${esc(b.replace(' px', ''))}</text>`;
+      });
+      h += `<text x="${(ml + W - mr) / 2}" y="${H - 5}" text-anchor="middle">cell diameter (px)</text>`;
+      svg.innerHTML = h;
+    }
+    new ResizeObserver(draw).observe(svg);
+  }
+  panel($('#rsOff'), $('#rsOffNote'), 'official_test');
+  panel($('#rsBr'), $('#rsBrNote'), 'breast');
+}
+
+/* ---------- channels ---------- */
+function channels(CH) {
+  const Ls = Object.keys(CH); let L = Ls.includes('b24') ? 'b24' : Ls[0], sel = 0, scope = null;
+  $('#cLayer').innerHTML = Ls.map(l => `<button type="button" aria-pressed="${l === L}" data-v="${l}">${esc(LN[l] || l)}</button>`).join('');
+  const zc = z => { const t = Math.max(-1, Math.min(1, z / 1.5)), mid = [27, 32, 39], to = t < 0 ? [74, 144, 226] : [236, 106, 48], k = Math.abs(t); return `rgb(${mid.map((m, i) => Math.round(m + (to[i] - m) * k)).join(',')})`; };
+  const nm = gname => { const [d, o] = gname.split('|'); return (DSN[d] || d) + ' · ' + o; };
+  function render() {
+    const h = CH[L], keep = h.groups.map((g, i) => [g, i]).filter(([g]) => h.n[g] >= 20);
+    const strongest = ch => h.effects.filter(e => e.channel === ch).sort((a, b) => Math.abs(b.d) - Math.abs(a.d))[0];
+    let s = `<div class="heat" style="grid-template-columns:max-content repeat(${keep.length},minmax(8px,1fr))">`;
+    h.channels.forEach((ch, r) => {
+      const e = strongest(ch);
+      s += `<div class="hrow" role="button" tabindex="0" aria-pressed="${r === sel}" data-r="${r}"><span class="rl">ch ${ch}${e ? ` · d ${e.d > 0 ? '+' : ''}${e.d.toFixed(1)}` : ''}</span>` +
+        keep.map(([g, i]) => `<div class="c" style="background:${zc(h.z[i][r])}" data-tip="${esc(`<b>channel ${ch}</b>, ${esc(nm(g))}<br>mean z ${h.z[i][r].toFixed(2)} (${h.n[g]} cells)`)}"></div>`).join('') + '</div>';
+    });
+    s += '<span></span>' + keep.map(([g]) => `<span class="vl">${esc(nm(g))}</span>`).join('') + '</div>';
+    $('#heat').innerHTML = s;
+    detail();
+  }
+  function detail() {
+    const h = CH[L], ch = h.channels[sel];
+    $('#chName').textContent = `Channel ${ch} at ${LN[L] || L}`;
+    const eff = h.effects.filter(e => e.channel === ch).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 3);
+    $('#chEff').innerHTML = eff.map(e => `${esc(contrastName(e.contrast))}: d = ${e.d > 0 ? '+' : ''}${e.d.toFixed(2)}`).join('<br>');
+    const dsOf = c => c.split(':')[0].replace(' small', '');
+    const scopes = [...new Set(eff.map(e => dsOf(e.contrast)))].filter(d => h.feature_corr_ds?.[String(ch)]?.[d]);
+    if (!scopes.includes(scope) && scope !== 'all') scope = scopes[0] || 'all';
+    $('#chScope').innerHTML = [...scopes, 'all'].map(d => `<button type="button" aria-pressed="${d === scope}" data-v="${d}">${d === 'all' ? 'all datasets pooled' : esc(DSN[d] || d)}</button>`).join('');
+    $('#chScopeNote').textContent = scope === 'all'
+      ? 'Pooled over all ~47,000 cells, so it mixes dataset differences into the correlation (glioma cells are large and low-contrast); compare with a single dataset.'
+      : `Spearman ρ over the ${DSN[scope] || scope} cells only. Orange: the channel is higher on cells with more of that feature; blue: lower.`;
+    const src = scope === 'all' ? h.feature_corr[String(ch)] : h.feature_corr_ds[String(ch)][scope];
+    const fc = Object.entries(src || {}).filter(([, v]) => v != null).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+    $('#chCorr').innerHTML = fc.map(([f, v]) => `<span>${esc(f.replace(/_/g, ' '))}</span><div class="t" style="position:relative"><div style="position:absolute;left:${v < 0 ? 50 + v * 50 : 50}%;width:${Math.abs(v) * 50}%;background:${v < 0 ? '#4a90e2' : '#ec6a30'};border-radius:2px"></div><div style="position:absolute;left:50%;width:1px;background:#4a5562"></div></div><span class="v">${v.toFixed(2)}</span>`).join('');
+    const gm = h.gallery[sel], nc = 6, nr = h.channels.length;   // sprite: 6 cells of 64 x 128 px per channel row
+    $('#chGal').innerHTML = gm.outcome.map((o, k) => `<figure><div class="sp" role="img" aria-label="${esc(`${DSN[gm.dataset[k]] || gm.dataset[k]} ${o} cell and channel ${ch} map`)}" style="background-image:url(data/gal_${L}.png);background-size:${nc * 100}% ${nr * 100}%;background-position:${k / (nc - 1) * 100}% ${nr > 1 ? sel / (nr - 1) * 100 : 0}%"></div><figcaption>${esc(DSN[gm.dataset[k]] || gm.dataset[k])} · ${esc(o)}</figcaption></figure>`).join('');
+  }
+  seg($('#cLayer'), v => { L = v; sel = 0; scope = null; render(); });
+  seg($('#chScope'), v => { scope = v; detail(); });
+  $('#heat').addEventListener('click', e => { const r = e.target.closest('.hrow'); if (r) { sel = +r.dataset.r; scope = null; render(); } });
+  $('#heat').addEventListener('keydown', e => { const r = e.target.closest('.hrow'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); sel = +r.dataset.r; scope = null; render(); } });
+  render();
+}
+
+}
+</script>
+</body>
+</html>

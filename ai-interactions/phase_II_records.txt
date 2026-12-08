@@ -121,7 +121,7 @@ AI: new script 45_block24.py (gradient x activation at the output of block 24, o
 as the pixel attributions; 40 random cells per dataset and outcome, the page shows 10), with the
 annotated outline, Cellpose's predicted outlines and the cell probability next to each map. The
 glioma chart now shows the Phase I outcomes of all 12,028 glioma cells per scale (found 11% -> 36%,
-missed 83% -> 47%).
+missed 83% -> 47%). (The glioma section was later removed from the page, see entry 17.)
 Claim check: the first summary ("merged cells lean on their neighbours in every dataset") did not
 survive a fairer comparison: against found cells that also touch a neighbour the difference shrinks
 (official 29% vs 22%, p=0.06; breast 17% vs 12%, p=0.09; glioma 11% vs 8%, p=0.006), and missed and
@@ -174,6 +174,16 @@ for someone else. Fix: 50_page_data.py now also writes page/standalone.html, wit
 images inside one file (about 6 MB), tested on its own in an empty folder.
 Failure pattern: delivering something that only works on the AI's own machine.
 
+17 Decision (mine): remove the glioma rescaling section ("Shrinking glioma images toward
+Cellpose's 30 px cell size turns misses into finds") from the page. Reason: it was already covered
+in Phase I. Its main result (fewer glioma cells missed when Cellpose is told the cells are larger)
+and its bar chart repeated the Phase I runs; the glioma cells moving across scales in the map added
+little to that. The AI had quoted this Phase I result itself when planning (entry 1), yet proposed
+the section as a Phase II technique (entry 2) and never flagged the overlap.
+The script (25_trajectories.py) and its results stay in phase_II_ai; the rescaling of the official
+and breast sets, which Phase I had not done, stays on the page.
+Failure pattern: presenting a result an earlier phase already showed as new work.
+
 --- Failure patterns (Angelika) ----------------------------------------------
 
 1 Stating results before checking them. Page headings drafted before the data existed (entry 10),
@@ -195,6 +205,9 @@ Failure pattern: delivering something that only works on the AI's own machine.
 6 Deliverables that only work on the AI's own machine. The pushed page was empty when downloaded
   from GitHub, because the AI had excluded its data from the repository and never tested the page
   from there (entry 16).
+7 Repeating earlier work as if it were new. The glioma rescaling section restated a Phase I result
+  with a new view; the AI knew the Phase I result but did not point out the overlap, so I removed
+  the section (entry 17).
 Counter-example: when its own check looked like a failure, the AI traced the cause instead of
 accepting or dismissing the result (entry 4).
 

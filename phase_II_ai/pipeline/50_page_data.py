@@ -1,6 +1,7 @@
 """Turn the analysis outputs into the page's data: a few JSON files and PNG sprite sheets.
 
-Outputs in page/data/: layers.json, traj.json, attr.json, channels.json, b24.json, attr_<n>.png, gal_<layer>.png, b24_<n>.png
+Outputs in page/data/: layers.json, channels.json, rescale.json (each also as .js) and gal_<layer>.png,
+plus page/standalone.html with all of them inline.
 """
 import json
 import sys
@@ -234,8 +235,9 @@ def standalone(datasets, images):
 def main():
     D.mkdir(parents=True, exist_ok=True)
     built = {}
-    # attr() and b24() still exist for the analyses, but their sections are no longer on the page
-    for name, fn in [("layers", layers), ("traj", traj), ("channels", channels), ("rescale", rescale)]:
+    # traj(), attr() and b24() still exist for the analyses, but their sections are no longer on the page
+    # (glioma rescaling was already shown in Phase I)
+    for name, fn in [("layers", layers), ("channels", channels), ("rescale", rescale)]:
         try:
             data = fn()
         except FileNotFoundError as e:

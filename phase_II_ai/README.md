@@ -7,14 +7,14 @@ folder looks inside the model to see where and why those cells are lost.
 Interactive page: https://claude.ai/artifact/J3SpVD4Xust5V5bsnFCXVa?sk=jIS1CVG93ySYpT8ZKChqKw
 
 Offline: download `page/standalone.html` and open it in a browser; it holds all data and images
-(about 6 MB). `page/index.html` is the same page but loads `page/data/`, which is not in the
+(about 3 MB). `page/index.html` is the same page but loads `page/data/`, which is not in the
 repository and is rebuilt by `50_page_data.py` (that script also rewrites `standalone.html`).
 
 | Step | Script | Question | Technique (course slide) |
 |---|---|---|---|
 | 1 | `10_embeddings.py` | — | per-cell tokens from 8 depths of the encoder (input, blocks 4–24, neck) |
 | 2 | `20_layers.py` | At which depth do failed cells become different from found ones? | linear probes per layer vs. a probe on input features; kNN purity; centroid distance heatmaps; UMAP per layer (ChannelExplorer, Alsallakh et al.) |
-| 3 | `25_trajectories.py` | Does rescaling move glioma cells to where found cells live? | the same cell at 5 input scales as a path (ProjectionPathExplorer, with scale in place of training time) |
+| 3 | `25_trajectories.py` | Does rescaling move glioma cells to where found cells live? | the same cell at 5 input scales as a path (ProjectionPathExplorer, with scale in place of training time). *Run, but not shown on the page: that glioma rescaling turns misses into finds was already shown in Phase I.* |
 | 3b | `27_rescale.py` | Does another assumed cell size rescue missed cells in the other datasets, and what does it cost? | per-cell outcome at native vs rescaled input (glioma shrunk, official and breast enlarged), by cell size |
 | 4 | `30_channels.py` | Which channels separate the groups and what do they respond to? | effect size per channel, top-activating cells with the channel's map (Neurocartography, Alsallakh et al.) |
 | 5 | `40_attribution.py` | Which pixels decide that a cell is a cell? | Integrated Gradients and Occlusion on the cell-probability output, summarised by cell geometry, and their agreement (Lapuschkin et al., Visagreement). *Run, but not shown on the page: not informative enough for the failures.* |

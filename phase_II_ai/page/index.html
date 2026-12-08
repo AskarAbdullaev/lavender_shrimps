@@ -119,7 +119,7 @@ li{margin:.35em 0}
     <p><b>What we measured.</b> We averaged the patches under each annotated cell at 8 depths: the embedding before block 1, blocks 4, 8, 12, 16, 20 and 24, and the neck. At each depth we tested whether a simple linear classifier can tell the cells the model will miss from the cells it will find, and compared it with the same classifier on plain image measurements (size, contrast, shape). By block 12 the encoder's numbers separate the cells it will miss much better than those measurements do, before the output layers have run. The <a href="#layers">Depth</a> section shows this layer by layer.</p>
   </div>
 </div></header>
-<nav class="nav" aria-label="Sections"><a href="#layers">Depth</a><a href="#geometry">Group distances</a><a href="#scale">Rescaling glioma</a><a href="#channels">Channels</a></nav>
+<nav class="nav" aria-label="Sections"><a href="#layers">Depth</a><a href="#geometry">Group distances</a><a href="#scale">Rescaling</a><a href="#channels">Channels</a></nav>
 
 <section class="band" id="layers"><div class="wrap">
   <h2>A probe can read which cells will be missed from block 8–12 on, but they only gather into their own regions of the map in the last blocks</h2>
@@ -171,24 +171,8 @@ li{margin:.35em 0}
 </div></section>
 
 <section class="band" id="scale"><div class="wrap">
-  <h2 id="scaleTitle">Shrinking glioma images toward Cellpose's 30 px cell size turns misses into finds</h2>
-  <p>Glioma cells are about 80 px across, much larger than the 30 px Cellpose was trained on. In Phase I we reran Cellpose telling it the cells are 60, 80, 100 or 120 px, which shrinks the image before it reaches the model. Left: glioma cells (large dots) embedded together with 4,500 reference cells from the other three datasets (faint); step through the scales to watch the same cells move toward where the other datasets' found cells sit. Right: what Cellpose does with all 12,028 glioma cells at each scale.</p>
-  <div class="grid2">
-    <div>
-      <div class="ctrl"><span class="lab">Layer</span><div class="seg" id="tLayer"></div><span class="lab">Scale</span><div class="seg" id="tScale"></div><button class="btn" id="tPlay" type="button">Play</button></div>
-      <div class="fig panel"><canvas id="traj" aria-label="Glioma cells at five scales embedded with reference cells"></canvas></div>
-      <div class="ctrl"><label class="lab"><input type="checkbox" id="tMissed"> Only cells missed at native scale</label></div>
-      <div class="legend"><span><i style="background:var(--found)"></i>found at this scale</span><span><i style="background:var(--miss)"></i>missed</span><span><i style="background:var(--merge)"></i>merged</span><span><i style="background:var(--other)"></i>split or inaccurate</span><span><i style="background:#3d8bff55"></i>reference found</span><span><i style="background:#f0459f55"></i>reference missed</span></div>
-    </div>
-    <div>
-      <h3>Glioma cells found and missed at each scale</h3>
-      <div class="fig panel" style="min-height:340px;margin-top:10px"><svg id="pf" role="img" aria-label="Share of glioma cells found, merged, inaccurate and missed at each scale"></svg></div>
-      <div class="legend" style="margin-top:8px"><span><i style="background:var(--found)"></i>found</span><span><i style="background:var(--merge)"></i>merged</span><span><i style="background:var(--other)"></i>inaccurate or split</span><span><i style="background:var(--miss)"></i>missed</span></div>
-      <p class="note">Native = Cellpose's default, no size given. d = the cell diameter we told Cellpose; a larger d shrinks the image more.</p>
-    </div>
-  </div>
-  <h3 style="margin-top:30px" id="rsTitle">Enlarging the image does not rescue the small cells missed in the official set, and helps breast only a little</h3>
-  <p>The cells missed in the official and breast sets are small (median 14–18 px, against 24–26 px for found cells), so for them the fix would be the opposite of glioma: tell Cellpose the cells are 20 or 15 px, which enlarges the image 1.5× or 2× before it reaches the model. Bars show the share of annotated cells missed, by cell size. If small cells were missed only because they are small, the lighter bars would drop in the left-hand groups.</p>
+  <h2 id="rsTitle">Enlarging the image does not rescue the small cells missed in the official set, and helps breast only a little</h2>
+  <p>The cells missed in the official and breast sets are small (median 14–18 px, against 24–26 px for found cells), and Cellpose was trained on cells about 30 px across. So we reran Cellpose with Phase I's scripts telling it the cells are 20 or 15 px, which enlarges the image 1.5× or 2× before it reaches the model (Phase I showed the opposite case: shrinking the large glioma cells turns many misses into finds). Bars show the share of annotated cells missed, by cell size. If small cells were missed only because they are small, the lighter bars would drop in the left-hand groups.</p>
   <div class="grid2">
     <div><div class="fig panel" style="min-height:280px"><svg id="rsOff" role="img" aria-label="Official set: share missed by cell size at native, d 20 and d 15"></svg></div><p class="note" id="rsOffNote"></p></div>
     <div><div class="fig panel" style="min-height:280px"><svg id="rsBr" role="img" aria-label="Breast set: share missed by cell size at native, d 20 and d 15"></svg></div><p class="note" id="rsBrNote"></p></div>
@@ -249,8 +233,6 @@ const markSvg = (k, c) => { const p = {0: '<circle cx="6" cy="6" r="4.5"/>', 1: 
 const oc = o => COL[o] || OTHER;
 const DSN = {official_test:'official', breast:'breast', flow:'flow', glioma:'glioma'};
 const LN = {embed:'patch embedding', b04:'block 4', b08:'block 8', b12:'block 12', b16:'block 16', b20:'block 20', b24:'block 24', neck:'neck'};
-const SCN = {native:'native', d60:'d = 60', d80:'d = 80', d100:'d = 100', d120:'d = 120'};
-const SCALES = ['native', 'd60', 'd80', 'd100', 'd120'];
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pct = v => Math.round(v * 100) + '%';
 const f2 = v => v == null ? '–' : v.toFixed(2);
@@ -326,14 +308,13 @@ function contrastTest(c) {
             : (P.outcome[i] === 'missed' || P.outcome[i] === 'correct'));
 }
 
-Promise.all(['layers', 'traj', 'channels', 'rescale'].map(n => load(n).catch(e => { console.error('data load failed:', n, e); return null; }))).then(([L, T, CH, R]) => {
-  const missing = ['layers', 'traj', 'channels', 'rescale'].filter((n, i) => ![L, T, CH, R][i]);
+Promise.all(['layers', 'channels', 'rescale'].map(n => load(n).catch(e => { console.error('data load failed:', n, e); return null; }))).then(([L, CH, R]) => {
+  const missing = ['layers', 'channels', 'rescale'].filter((n, i) => ![L, CH, R][i]);
   $('#status').textContent = missing.length
     ? 'Could not load ' + missing.join(', ') + ' from the data folder next to this page, so those figures stay empty. Rebuild it with pipeline/50_page_data.py.'
     : '';
   if (missing.length) $('#status').style.color = 'var(--miss)';
   if (L) layers(L);
-  if (T) traj(T);
   if (CH && Object.keys(CH).length) channels(CH); else $('#chEmpty').hidden = false;
   if (R) rescaleOther(R);
 });
@@ -534,88 +515,6 @@ function layers(L) {
   legend(); setDepth(3); setGeo(3);
 }
 
-/* ---------- rescaling glioma ---------- */
-function traj(T) {
-  const layersT = Object.keys(T.maps);
-  const S = {layer: layersT.includes('b24') ? 'b24' : layersT[0], sc: 0, onlyMissed: false};
-  $('#tLayer').innerHTML = layersT.map(l => `<button type="button" aria-pressed="${l === S.layer}" data-v="${l}">${esc(LN[l] || l)}</button>`).join('');
-  $('#tScale').innerHTML = SCALES.map((s, i) => `<button type="button" aria-pressed="${i === 0}" data-v="${i}">${esc(SCN[s])}</button>`).join('');
-  const prep = {};
-  function get(l) {
-    if (prep[l]) return prep[l];
-    const m = T.maps[l], ref = [], cells = new Map();
-    for (let i = 0; i < m.x.length; i++) {
-      if (m.kind[i] === 'reference') ref.push(i);
-      else { if (!cells.has(m.cell[i])) cells.set(m.cell[i], SCALES.map(() => -1)); cells.get(m.cell[i])[SCALES.indexOf(m.scale[i])] = i; }
-    }
-    const gl = [...cells.values()].filter(a => a.every(v => v >= 0));
-    return (prep[l] = {m, ref, gl, ex: Math.max(...m.x), ey: Math.max(...m.y)});
-  }
-  const cv = $('#traj'); let raf = 0, pts = [];
-  function draw() {
-    const {m, ref, gl, ex, ey} = get(S.layer), [g, W, H] = fit(cv), mg = 14;
-    const s = Math.min((W - 2 * mg) / ex, (H - 2 * mg) / ey), ox = (W - ex * s) / 2, oy = (H - ey * s) / 2;
-    g.clearRect(0, 0, W, H);
-    for (const i of ref) { g.fillStyle = m.outcome[i] === 'missed' ? '#f0459f40' : m.outcome[i] === 'correct' ? '#3d8bff40' : '#5d647040'; g.fillRect(ox + m.x[i] * s - 1, oy + m.y[i] * s - 1, 2, 2); }
-    const a = Math.floor(S.sc), b = Math.min(a + 1, SCALES.length - 1), t = S.sc - a, now = Math.round(S.sc);
-    pts = [];
-    const sorted = gl.filter(c => !S.onlyMissed || m.outcome[c[0]] === 'missed').sort((p, q) => (m.outcome[p[now]] === 'correct') - (m.outcome[q[now]] === 'correct'));
-    for (const c of sorted) {
-      const x = ox + (m.x[c[a]] * (1 - t) + m.x[c[b]] * t) * s, y = oy + (m.y[c[a]] * (1 - t) + m.y[c[b]] * t) * s, o = m.outcome[c[now]];
-      g.fillStyle = oc(o); g.globalAlpha = .85; g.beginPath(); g.arc(x, y, 2.6, 0, 7); g.fill();
-      pts.push([x, y, c]);
-    }
-    g.globalAlpha = 1;
-  }
-  function go(to) {
-    cancelAnimationFrame(raf);
-    if (reduce) { S.sc = to; draw(); return; }
-    const from = S.sc, t0 = performance.now(), dur = 600 * Math.max(1, Math.abs(to - from));
-    const step = now => { const k = Math.min(1, (now - t0) / dur); S.sc = from + (to - from) * (k < .5 ? 2 * k * k : 1 - ((-2 * k + 2) ** 2) / 2); draw(); if (k < 1) raf = requestAnimationFrame(step); };
-    raf = requestAnimationFrame(step);
-  }
-  const ro = new ResizeObserver(draw); ro.observe(cv);
-  cv.addEventListener('mousemove', e => {
-    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, m = get(S.layer).m;
-    let best = null, bd = 64;
-    for (const p of pts) { const d = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d < bd) { bd = d; best = p; } }
-    if (!best) return hideTip();
-    showTip(e, `<b>glioma cell</b><br>${SCALES.map((s, k) => `${SCN[s]}: ${esc(m.outcome[best[2][k]])}`).join('<br>')}`);
-  });
-  cv.addEventListener('mouseleave', hideTip);
-  seg($('#tLayer'), v => { S.layer = v; draw(); });
-  seg($('#tScale'), v => go(+v));
-  $('#tMissed').addEventListener('change', e => { S.onlyMissed = e.target.checked; draw(); });
-  let timer = 0;
-  $('#tPlay').addEventListener('click', () => {
-    clearInterval(timer); let i = 0; S.sc = 0; draw();
-    const btns = [...$('#tScale').querySelectorAll('button')];
-    const mark = k => btns.forEach((x, j) => x.setAttribute('aria-pressed', j === k));
-    mark(0);
-    timer = setInterval(() => { i++; if (i > SCALES.length - 1) return clearInterval(timer); mark(i); go(i); }, reduce ? 900 : 1300);
-  });
-
-  const svg = $('#pf');
-  function chart() {   // 100% stacked bars of the Phase I outcomes of all glioma cells
-    const W = svg.clientWidth, H = svg.clientHeight, ml = 44, mr = 8, mt = 10, mb = 34, C = T.counts;
-    const segs = [['correct', 'found', COL.correct], ['merged', 'merged', COL.merged], ['other', 'inaccurate or split', OTHER], ['missed', 'missed', COL.missed]];
-    const bw = Math.min(90, (W - ml - mr) / SCALES.length * 0.62), cx = i => ml + (i + 0.5) * (W - ml - mr) / SCALES.length, y = v => mt + (1 - v) * (H - mt - mb);
-    let h = [0, .25, .5, .75, 1].map(v => `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" stroke="#1b222b"/><text x="${ml - 6}" y="${y(v) + 4}" text-anchor="end">${v * 100}%</text>`).join('');
-    SCALES.forEach((sc, i) => {
-      const c = C[sc], n = Object.values(c).reduce((a, b) => a + b, 0), val = k => k === 'other' ? (c.inaccurate || 0) + (c.split || 0) : (c[k] || 0);
-      let acc = 0;
-      for (const [k, name, col] of segs) {
-        const v = val(k) / n, y0 = y(acc), y1 = y(acc + v); acc += v;
-        h += `<rect x="${cx(i) - bw / 2}" y="${y1 + 1}" width="${bw}" height="${Math.max(0, y0 - y1 - 2)}" fill="${col}" rx="2" data-tip="${esc(`<b>${SCN[sc]}</b>: ${name}<br>${val(k).toLocaleString('en')} of ${n.toLocaleString('en')} cells (${pct(v)})`)}"/>`;
-        if ((k === 'correct' || k === 'missed') && y0 - y1 > 18) h += `<text x="${cx(i)}" y="${(y0 + y1) / 2 + 4}" text-anchor="middle" style="fill:#07090c;stroke:none;font-weight:600">${pct(v)}</text>`;
-      }
-      h += `<text x="${cx(i)}" y="${H - 12}" text-anchor="middle">${SCN[sc]}</text>`;
-    });
-    svg.innerHTML = h;
-  }
-  const ro2 = new ResizeObserver(chart); ro2.observe(svg);
-}
-
 /* ---------- rescaling the other datasets ---------- */
 function rescaleOther(R) {
   const p1 = v => (v * 100).toFixed(1) + '%';
@@ -638,7 +537,7 @@ function rescaleOther(R) {
         SC.forEach(([sc, col], k) => {
           const r = sc === 'native' ? get('d20', b) : get(sc, b), v = sc === 'native' ? r.missed_native : r.missed_scaled, x = cx + (k - 1) * (bw + 2) - bw / 2;
           const tip = sc === 'native' ? `<b>${esc(b)}, native</b><br>missed ${p1(v)} of ${r.n.toLocaleString('en')} cells`
-            : `<b>${esc(b)}, ${esc(SCN[sc] || sc.replace('d', 'd = '))}</b><br>missed ${p1(v)} of ${r.n.toLocaleString('en')} cells (native ${p1(r.missed_native)})<br>of ${r.n_missed_native} missed at native: ${p1(r.rescued_missed)} now found<br>of ${r.n_found_native.toLocaleString('en')} found at native: ${p1(r.lost_found)} now lost`;
+            : `<b>${esc(b)}, ${esc(sc.replace('d', 'd = '))}</b><br>missed ${p1(v)} of ${r.n.toLocaleString('en')} cells (native ${p1(r.missed_native)})<br>of ${r.n_missed_native} missed at native: ${p1(r.rescued_missed)} now found<br>of ${r.n_found_native.toLocaleString('en')} found at native: ${p1(r.lost_found)} now lost`;
           h += `<rect x="${x}" y="${y(v)}" width="${bw}" height="${Math.max(0, y(0) - y(v))}" rx="2" fill="${col}" data-tip="${esc(tip)}"/>`;
         });
         h += `<text x="${cx}" y="${H - 22}" text-anchor="middle">${esc(b.replace(' px', ''))}</text>`;

@@ -62,7 +62,7 @@ figure. Explaining it made the AI re-check its numbers, and twice the claim turn
 |---|---|---|
 | Continue from the three Phase I failure groups (glioma at native scale, merged touching cells, small official cells) | Accepted | Direct continuation of Phase I |
 | Linear probes per encoder depth, compared with a probe on image features | Accepted | Shows where failures become readable beyond what the image measurements already say |
-| Follow the same glioma cells across input scales (scale in place of training checkpoints) | Accepted | A controlled change of the input on a frozen model |
+| Follow the same glioma cells across input scales (scale in place of training checkpoints) | Accepted, later removed from the page (by me) | A controlled change of the input on a frozen model, but its main result (shrinking glioma images helps) was already shown in Phase I |
 | Merge groups in the flow dataset | Modified | Flow has only 4 merged and 7 missed cells; merge groups moved to official and breast |
 | Headline "failures become visible at block 12" | Modified (by me) | In the map, missed cells only separate at block 24; reworded to "builds up through the blocks" |
 | Channels "track contrast and elongation" | Corrected | Correlations were pooled over datasets; within a dataset they mostly track cell size |
@@ -95,12 +95,15 @@ figure. Explaining it made the AI re-check its numbers, and twice the claim turn
 6. **Deliverables that only work on the AI's machine.** The page pushed to GitHub was empty when
    downloaded, because its data had been excluded from the repository and the AI never tested it
    from there. Fixed with a single-file version of the page.
+7. **Repeating earlier work as if it were new.** The glioma rescaling section restated a Phase I
+   result in a new view. The AI knew the Phase I result but did not flag the overlap, so I
+   removed the section.
 
-7. **Too complex ideas.** At first, AI suggestions were too far from what we discussed in the
+8. **Too complex ideas.** At first, AI suggestions were too far from what we discussed in the
    VL/UE courses, so that it was even difficult to understand the gist.
-8. **Overestimation of user expertise.** The first trial showed that AI assumes a bit too much
+9. **Overestimation of user expertise.** The first trial showed that AI assumes a bit too much
    expertise both from the user and a potential consumer that is not always true.
-9. **Leaving no room for user experiments.** Sometimes AI focused on creating a complete pipeline
+10. **Leaving no room for user experiments.** Sometimes AI focused on creating a complete pipeline
    while hardcoding many crucial decisions and also making it not efficient for multiple manual
    runs.
 

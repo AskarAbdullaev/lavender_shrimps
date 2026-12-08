@@ -220,4 +220,77 @@ accepting or dismissing the result (entry 4).
 Record of Askar Abdullaev (k12133168)
 ================================================================================
 
-(to be appended by the second member)
+
+Tools: ChatGPT through Codex for Python implementation
+
+--- Analysis and implementation ---------------------------------------------
+
+1. Reuse the Phase I tables to select cases
+
+Prompt:Build a Python module for the split-cell and neighbor-blur experiments. Use the existing Phase I CSVs to identify candidates and keep plotting separate.
+
+AI: Implemented functions to read both tables, identify split and merge candidates, run Cellpose on small crops, and summarize the results. For the split experiment, each elongated split cell was matched with a correctly segmented cell of similar area and eccentricity from the same image. For the merge experiment, the module checked whether the annotated cells shared a boundary and whether the original merge or separation persisted after cropping.
+
+Decision: Use the official test set and verify the outcome on each unedited crop before including it. The CSVs yielded 47 matched split/control pairs and 120 possible two-cell merges before crop verification. Two early split candidates became correctly segmented after cropping and were excluded.
+
+2. Build the figures and connect them to the notebook
+
+Prompt: Create the plotting module and a Jupyter notebook that connects candidate selection, inference, and visualization.
+
+AI: Created example figures and cohort summaries for both experiments. The split figures paired mask outlines with score coverage along each cell. The neighbor figures showed the original crop, neighbor blur, and background blur side by side. The notebook included a small CPU pilot and recorded why candidates were skipped.
+
+Decision: Verify the workflow on a few crops before expanding the sample. The first notebook pilot found an originally merged pair but no originally separate control within its attempt limit. A separate control was then verified on CPU and added as a starting example for the pilot.
+
+3. Cache inference and make the CSVs portable
+
+Prompt: Speed up repeated notebook runs and bundle smaller copies of the Phase I CSVs so collaborators can use the notebook without the full tables.
+
+AI: Added a disk cache for predicted masks, cell scores, and flows. It then exported compact CSVs containing the official test-set rows and the columns used by the notebook.
+
+Decision: Reuse predictions when crop pixels, checkpoint, and inference settings match. Keep all official test-set annotations available for candidate selection. Both candidate lists were verified against those generated from the full CSVs.
+
+--- Visualization review and sharing ----------------------------------------
+
+4. Clarify the direction of the split comparison**
+
+Prompt: Clarify which group should have the higher median and make the summary easier to read.
+
+AI: The original plot defined a drop as a positive “activity dip.” The revised plot shows coverage near the break minus coverage elsewhere, in percentage points. A drop therefore appears below zero. The same change was added to the notebook table.
+
+Decision: Use the signed change so readers can interpret the direction directly from the axis.
+
+5. Restrict a run to predictions already in the cache**
+
+Prompt: Add a way to sample only cases whose predictions are already cached.
+
+AI: Added a cache-only setting. A split/control pair requires both predictions. A neighbor-blur pair requires the original and both edited predictions. Cases with missing or unreadable entries are skipped and logged.
+
+Decision: Use cache-only mode when revisiting existing results. A test model verified that missing and unreadable entries triggered zero inference calls.
+
+6. Interpret the saved figures and document the setup**
+
+Prompt: Add an interpretation below each figure using the notebook’s current results. Add a README and requirements file for sharing the folder.
+
+AI: Added notes below all five figures using the saved outputs. Across 20 matched split/control pairs from 17 images, coverage changes went in both directions. Split cells had a lower change than their matched controls in 10 pairs, a higher change in 9, and the same change in 1. Neighbor blur separated 2 of 20 originally merged pairs and disrupted 4 of 20 originally correct pairs. The README documented the dataset layout, checkpoint, and cache settings. The requirements file listed the Python dependencies.
+
+Decision: Present the results as evidence about the verified crops in the saved run. The split comparison gives limited support for a recurring drop in coverage at the break. The neighbor-blur response varied across pairs. The documented paths and requirements syntax were checked. A clean-environment installation remained untested.
+
+--- Failure patterns ----------------------------------------------------------
+
+1. Candidate eligibility was overestimated. Phase I labels and bounding boxes provided a shortlist. Some annotations did not touch, some crops changed the original segmentation outcome, and some lacked room for a comparable background edit. The initial attempt limit also left one pilot comparison group empty.
+
+2. The first notebook version repeated expensive inference. Caching image reads alone still left Cellpose running on the same crops. Persistent prediction caching addressed the repeated work.
+
+3. The first summary plot made the direction easy to misread. A larger positive “dip” represented a larger decrease, which led to uncertainty about which median should be higher.
+
+--- Best practices ------------------------------------------------------------
+
+1. Verify representative cases from each comparison group before expanding the run. Record exclusions and distinguish shortlisted cases from completed comparisons.
+
+2. Check that the unedited crop reproduces the outcome used to select the case. In the blur experiment, require two correct masks before counting a merge as resolved.
+
+3. Cache model outputs separately from analysis and plotting. Add a cache-only mode when the goal is to review existing results.
+
+4. Explain the sign and units of a plot using a numerical example. Check every written interpretation against the saved table and report the number of cases behind it.
+
+5. Treat portability as part of the deliverable. Check that the bundled inputs reproduce the same candidate lists and document which assets collaborators need to obtain.

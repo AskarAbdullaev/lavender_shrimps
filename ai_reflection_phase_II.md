@@ -5,15 +5,23 @@
 | Angelika | Vizintin | k12227403 |
 | Askar | Abdullaev | k12133168 |
 
-*This reflection is written by Angelika; the detailed record is in `ai-interactions/phase_II_records.txt`.*
+*This reflection is written by Angelika and later amplified by Askar; the detailed record is in `ai-interactions/phase_II_records.txt`.*
 
-## How AI was used
+## How AI was used (Angelika)
 
 **Claude Code** was used throughout: to plan the analysis from the Phase I results and the lab
 examples, to write the whole pipeline (per-cell tokens from 8 depths of the CellposeSAM encoder,
 probes, distances, scale paths, channel analysis, rescaling experiments) and to build and refine
 the interactive page. I directed the analysis, reviewed every version of the page and decided what
 stayed in it.
+
+## How AI was used (Askar)
+
+**ChatGPT (Codex)** was used for: to read the output of Phase I and the slides from the course to
+produce a list of suggestions for visualisation. After those were accepted, it was asked to write
+Python machinery for preliminary processing and for checking of its consistency, including inference
+wrapper, cell-to-neighbour mapping, cropping, etc. After that, AI was asked to crate a set of plotting
+utilities and use them in the Jupyter notebook with explanations and comments.
 
 ## Strengths
 
@@ -27,6 +35,10 @@ stayed in it.
   the AI ran the new inference and analysis within the same session and reported a clear,
   negative result.
 
+- **Reliable routine.** AI showed its carnality to quickly create a lot of valuable comments and
+  docstrings as well as assertions and test units.
+- 
+
 ## Getting it right is iterative
 
 The first versions worked, but often over-claimed or were hard to read: headings stated results
@@ -35,7 +47,7 @@ apart for colour-blind readers. The biggest corrections came when I said I did n
 figure. Explaining it made the AI re-check its numbers, and twice the claim turned out to be wrong
 (a comparison without a matched group, and channel correlations confounded by pooling datasets).
 
-## How AI suggestions affected the analysis
+## How AI suggestions affected the analysis (Angelika)
 
 | Suggestion | Decision | Why |
 |---|---|---|
@@ -48,6 +60,16 @@ figure. Explaining it made the AI re-check its numbers, and twice the claim turn
 | Rescale the other datasets (my question) | Accepted, refined by AI | Their missed cells are small, so they needed enlarging, not shrinking; it does not help official, so those misses are not a size problem |
 | Attribution (IG vs Occlusion) and block-24 saliency maps | Rejected (removed from the page) | I did not find them informative for understanding why the model fails on certain images |
 | Colour maps, marker styles, unclear plots | Modified (by me) | Colour-blind friendly colours, markers for dataset and outcome, clearer plots in place of unclear ones |
+
+## How AI suggestions affected the analysis (Askar)
+
+| Suggestion | Decision | Why |
+|---|---|---|
+| Track the same Glioma cells across inference scales using encoder activations and saliency | Accepted for the pilot run, then set aside | Full-image inference was slow on CPU, and only one cell completed the explanation probes at both scales. This left no comparison across outcome groups. |
+| Use Phase I results to match elongated split cells with correctly segmented cells from the same image | Accepted | Matching on area and eccentricity gave each split cell a comparable control. Small crops made the experiment feasible on CPU. |
+| Blur the neighbor’s interior and use a same-shaped background blur as a control | Accepted | The comparison tested whether editing the neighbor changed the merge. A recovery required separate correct masks for both cells. |
+| Summarize the split comparison as a positive “activity dip” | Modified after review | The sign was easy to misread. The revised plot shows coverage near the break minus coverage elsewhere, so a decrease falls below zero. |
+| Save crop predictions to disk and add a cache-only mode | Accepted | Both experiments could be revisited without rerunning Cellpose for cases whose predictions were already saved. |
 
 ## Failure patterns
 
@@ -65,6 +87,14 @@ figure. Explaining it made the AI re-check its numbers, and twice the claim turn
    downloaded, because its data had been excluded from the repository and the AI never tested it
    from there. Fixed with a single-file version of the page.
 
+7. **Too complex ideas.** At first, AI suggestions were too far from what we discussed in the
+   VL/UE courses, so that it was even difficult to understand the gist.
+8. **Overestimation of user expertise.** The first trial showed that AI assumes a bit too much
+   expertise both from the user and a potential consumer that is not always true.
+9. **Leaving no room for user experiments.** Sometimes AI focused on creating a complete pipeline
+   while hardcoding many crucial decisions and also making it not efficient for multiple manual
+   runs.
+
 ## Best practices
 
 - When a figure is unclear, ask the AI how to read it; this exposed wrong claims.
@@ -73,3 +103,12 @@ figure. Explaining it made the AI re-check its numbers, and twice the claim turn
 - Run a small smoke test before a long computation.
 - Keep the visual and interpretation decisions yourself: the AI builds fast, but did not judge
   well what a reader understands.
+
+- Provide LLM with a list of topics and techniques that are already familiar to you so that
+  it suggests something you can understand or close to that.
+- Be precise in coding requirements and file management.
+- Work in steps while checking that everything works after each step.
+- Explicitly ask for a flexible and modular design and leaving easily accessible handles through
+  the code for manual refinement.
+
+  

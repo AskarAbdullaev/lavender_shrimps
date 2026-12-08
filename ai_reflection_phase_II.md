@@ -7,6 +7,15 @@
 
 *This reflection is written by Angelika and later amplified by Askar; the detailed record is in `ai-interactions/phase_II_records.txt`.*
 
+## Note
+
+For Phase II, we chose different AI coding assistants within the pair (namely  - Claude Code and
+ChatGPT through Codex). Both agents we Working with the same CellposeSAM model and a common basis
+(Phase I results). In both cases, each tool helped with planning, implementation, debugging, and
+verification. Agents suggested different questions and stratagies and worked wihtin the boundaries
+of different computing constraints. We therefore could use the records to compare how each workflow
+proceeded, where people had to intervene, etc.
+
 ## How AI was used (Angelika)
 
 **Claude Code** was used throughout: to plan the analysis from the Phase I results and the lab

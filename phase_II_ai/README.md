@@ -4,6 +4,9 @@ Phase I found three groups of cells that `cpsam_v2` gets wrong: glioma cells at 
 (mostly missed), touching cells (merged), and small cells in the official test set (missed). This
 folder looks inside the model to see where and why those cells are lost.
 
+Interactive page: https://claude.ai/artifact/J3SpVD4Xust5V5bsnFCXVa?sk=jIS1CVG93ySYpT8ZKChqKw (local copy: `page/index.html`,
+needs `page/data/` built by `50_page_data.py`).
+
 | Step | Script | Question | Technique (course slide) |
 |---|---|---|---|
 | 1 | `10_embeddings.py` | — | per-cell tokens from 8 depths of the encoder (input, blocks 4–24, neck) |
@@ -11,8 +14,8 @@ folder looks inside the model to see where and why those cells are lost.
 | 3 | `25_trajectories.py` | Does rescaling move glioma cells to where found cells live? | the same cell at 5 input scales as a path (ProjectionPathExplorer, with scale in place of training time) |
 | 3b | `27_rescale.py` | Does another assumed cell size rescue missed cells in the other datasets, and what does it cost? | per-cell outcome at native vs rescaled input (glioma shrunk, official and breast enlarged), by cell size |
 | 4 | `30_channels.py` | Which channels separate the groups and what do they respond to? | effect size per channel, top-activating cells with the channel's map (Neurocartography, Alsallakh et al.) |
-| 5 | `40_attribution.py` | Which pixels decide that a cell is a cell? | Integrated Gradients and Occlusion on the cell-probability output, summarised by cell geometry, and their agreement (Lapuschkin et al., Visagreement) |
-| 5b | `45_block24.py` | What does the last encoder block use, cell by cell, for found, missed and merged cells? | gradient × activation at block 24 on random example cells, with the predicted outlines |
+| 5 | `40_attribution.py` | Which pixels decide that a cell is a cell? | Integrated Gradients and Occlusion on the cell-probability output, summarised by cell geometry, and their agreement (Lapuschkin et al., Visagreement). *Run, but not shown on the page: not informative enough for the failures.* |
+| 5b | `45_block24.py` | What does the last encoder block use, cell by cell, for found, missed and merged cells? | gradient × activation at block 24 on random example cells, with the predicted outlines. *Run, but not shown on the page.* |
 | 6 | `50_page_data.py` | — | writes `page/data/` for the interactive page |
 
 ## Rebuild

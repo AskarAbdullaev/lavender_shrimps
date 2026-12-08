@@ -1,8 +1,213 @@
 AI-assisted Subgroup for phase II:
 
-1) <FIRST_NAME> <LAST_NAME>, <MATR_NUMBER>
+1) Angelika Vizintin, k12227403
 
-2) <FIRST_NAME> <LAST_NAME>, <MATR_NUMBER>
+2) Askar Abdullaev, k12133168
 
-Records:
+Each member keeps their own record below.
 
+
+================================================================================
+Record of Angelika Vizintin (k12227403)
+================================================================================
+
+Tools: Claude Code (Opus 5.5) for planning, the Phase II pipeline and the interactive page.
+
+--- Planning -----------------------------------------------------------------
+
+1 Prompt: pasted the Phase II task description (no explicit question), with the repo open.
+AI: read the Phase I atlas, records and pipeline, and proposed hypotheses that continue from the
+three Phase I failure groups: glioma cells missed at the native scale (83 % -> 47 % missed after
+rescaling), touching cells merged, small official-test cells missed (65 % vs 98 % found). Proposed
+techniques: cellprob/flow split, layer-wise embeddings + kNN, gradient saliency.
+Decision: accepted as the direction.
+
+2 Prompt: "Based on the .pdf with examples that i sent you [course slides] and your own ideas, what
+do you suggest to do to solve phase ii?"
+AI: mapped the slide examples onto the model: per-layer projections + probes (ChannelExplorer,
+Alsallakh), paths across input scale instead of training checkpoints (ProjectionPathExplorer),
+channel-level concepts with top-activating cells (Neurocartography, strawberry example), two
+attribution techniques and their agreement (Visagreement), Clever Hans as a measurable share of
+attribution on the cell vs. neighbours vs. background. Suggested priorities for the deadline.
+Decision: accepted.
+
+3 Prompt: "What is new/additional in your plan that is not in the slides?"
+AI: cells (not images) as the unit; failure modes (not classes) as groups; probes per layer to
+locate where a failure appears; scale paths as a controlled intervention on a frozen model;
+attribution measured relative to cell geometry; Cellpose's two output heads analysed separately.
+Decision: used to frame the report.
+
+--- Analysis and implementation ----------------------------------------------
+
+4 Prompt: "Ok start implementing your plan as you suggested"
+AI: rebuilt the Phase I outputs (same 47,428 cells as Phase I), then wrote phase_II_ai/pipeline:
+10_embeddings (per-cell tokens at 8 depths), 20_layers (probes, kNN, centroids, aligned UMAPs),
+25_trajectories (glioma at several scales), 30_channels, 40_attribution (IG vs Occlusion).
+Verification I asked for: check that each cell's tokens are mapped to the right place. The AI's
+own check first looked wrong; it traced the cause (tokens at the image border) instead of either
+accepting or dismissing the result, and the mapping was confirmed for the other cells.
+
+5 Group choice for attribution. The AI first planned merge groups in the flow dataset; the Phase I
+tables show only 4 merged and 7 missed flow cells, so it moved the merge groups to the official and
+breast data and left flow out of every failure contrast.
+Decision: accepted.
+
+6 The attribution test run was far too slow. The AI first changed code for a bottleneck it
+assumed, which did not help; only after timing each stage did it find the real cause (GPU memory)
+and fix it.
+Failure pattern: changing code for an assumed bottleneck before measuring.
+
+7 Checking claims against the data while building the page.
+- The AI had summarised "merges are barely decodable beyond image features". The full probe table
+  shows breast merged vs correct at AUC 0.96 (image features 0.86), official 0.87 vs 0.81, glioma
+  flat at 0.86. Claim changed to "mixed": a post-encoder cause fits glioma and official, not breast.
+- Before writing "groups sort by microscope first, by outcome later" the AI computed it: the
+  distance between missed and found cells of one dataset is 3 % of the distance between datasets
+  at the patch embedding, 25 % at block 12, 84 % at block 20 and 168 % at block 24. Added as a
+  chart; the section title now states it.
+Failure pattern: generalising from two of three datasets in a quick summary.
+
+8 Page. The AI proposed one interactive page instead of static figures: aligned UMAP animated
+through depth, probe small multiples against the image-feature baseline, centroid heatmap, glioma
+cells moving across scales, channel heatmap with top-activating cells, IG vs Occlusion shares,
+radial profiles and per-cell overlays. Fixed dark "fluorescence" palette; the outcome colours were
+checked with a colour-blindness validator before use.
+
+9 A background run crashed but reported success, because of how the AI had chained the commands;
+about 1 h was lost before it was noticed. Fixed with stricter error checking and a rerun.
+Failure pattern: trusting the exit code of a piped command.
+
+10 Full attribution run (40 cells per group) and channel analysis. (Later removed from the page,
+see entry 15.)
+Results: cells the model finds draw more |attribution| from their own pixels than cells it misses
+or merges, under both techniques (official small, Occlusion: 47% vs 24%, Mann-Whitney p=1e-8;
+IG 41% vs 34%, p=0.01; touching merged and breast merged also lower, p<0.01). Missed and merged
+cells draw more from neighbouring cells instead. In glioma, correct and missed cells look alike:
+both draw mostly on background (Occlusion own cell about 16%, p=0.23). IG and Occlusion agree
+only weakly at pixel level (median Spearman 0.01-0.16, top-20% Jaccard 0.11-0.40), so only group
+shares, which agree in direction, were reported, not single maps.
+Accepted: the smoke-test claim (61% vs 11% with n=2) held in direction but shrank to 47% vs 24%.
+Modified: the page's channel heading, drafted by the AI before the channel data existed, said the
+channels "track cell size and contrast". The AI checked it against the correlations and size was
+the weakest of the main features (median |r| 0.27); contrast leads at block 12 and aspect ratio
+at block 24. The heading was rewritten. (Entry 13 later showed this check was itself flawed.)
+Failure pattern: headings written ahead of the data, stating an expected result as a finding.
+
+--- Review and refinement of the page ----------------------------------------
+
+11 My review of the page. My feedback: the map was unclear ("what does this UMAP tell us?"), the
+probe panels had no readable axes, the headline over-stated block 12 (in the animation missed
+cells only separate visibly at block 24), green was used where colour-blind readers struggle, and
+colour/marker choices were too limited.
+AI changes: map colour by outcome, dataset or a Phase I feature (diameter, eccentricity, solidity,
+contrast, touching share; viridis with a colour bar) and marker shape by outcome or dataset; a
+"how to read the map" box; probe panels with labelled axes and a chance line; the two distance
+heatmaps (ordered by dataset and by outcome) with their own slider; channel colours changed to a
+blue/orange pair that passed a colour-vision check.
+Modified by me: the headline now says the failure builds up through the blocks instead of naming
+block 12. The AI checked the numbers behind the new wording: probes beat image measurements from
+block 8-12, while neighbour purity and the centroid distances change most between blocks 16 and 24
+(at block 24 missed cells of different datasets are closer, 0.21, than missed and found cells of
+the same dataset, 0.46). Both statements are on the page.
+Question I asked: why are flow cells missed? Phase I: they almost never are (3,656 of 3,678 found,
+7 missed); their median diameter (30 px) already matches Cellpose's default, so they were not
+rescaled. The map over-represents their few failures because it samples up to 400 cells per outcome.
+Failure pattern: a headline that reported the earliest probe signal as if it were the visible change.
+
+12 Prompt: show block-24 saliency maps side by side for examples of each dataset and outcome,
+10 per group; remove the three headline figures; replace the glioma probe chart with found vs
+missed per scale. (The block-24 examples were later removed from the page, see entry 15.)
+AI: new script 45_block24.py (gradient x activation at the output of block 24, on the same target
+as the pixel attributions; 40 random cells per dataset and outcome, the page shows 10), with the
+annotated outline, Cellpose's predicted outlines and the cell probability next to each map. The
+glioma chart now shows the Phase I outcomes of all 12,028 glioma cells per scale (found 11% -> 36%,
+missed 83% -> 47%).
+Claim check: the first summary ("merged cells lean on their neighbours in every dataset") did not
+survive a fairer comparison: against found cells that also touch a neighbour the difference shrinks
+(official 29% vs 22%, p=0.06; breast 17% vs 12%, p=0.09; glioma 11% vs 8%, p=0.006), and missed and
+merged official cells are smaller (14-16 px vs 24 px), so 8 px patches spill onto neighbours. The
+AI also noted that after block 24 only local layers remain, so this map cannot show long-range
+context. The heading was rewritten to the robust result: missed glioma cells get as much of the
+map on themselves as found ones (82% vs 79%) but their cell probability is 0.11 instead of 0.63.
+Failure pattern: comparing an outcome against all found cells instead of a matched group.
+
+13 Prompt: I could not read the block-24 example images (what are the blue and yellow outlines,
+what are the coloured squares?); add keys. Also: explain how to make sense of the channel section
+("strongest failure channels track contrast at block 12 and elongation at block 24").
+AI: added a key above the example grid (outline colours, the diverging scale of the block-24 map,
+the grey scale of the cell probability, and how to read found / missed / merged from the outlines).
+Claim check (prompted by my question, done by the AI before answering): the channel correlations
+with the Phase I features had been computed over all ~47k cells pooled across datasets. Recomputed
+inside each dataset, the picture changes: at block 24, 27 of the 42 picked channels correlate most
+with cell diameter (official missed channels rho -0.44 to -0.75, i.e. they fire on small cells),
+and for the glioma missed channels no feature goes beyond |rho| ~0.3. The pooled "contrast /
+elongation" reading was a dataset confound (glioma cells are large, elongated and low-contrast).
+The page now shows within-dataset correlations by default, with "all datasets pooled" as a switch,
+a new heading and a "how to read this section" box.
+Failure pattern: correlating with features over pooled datasets (Simpson's paradox).
+
+14 Prompt: add d=120 for glioma; would it make sense to rescale the misclassified cells of the
+other datasets too ("maybe some would need downscaling")?
+AI: pointed out that the official and breast failures are small cells (median 14-18 px vs 24-26 px
+for found ones), so they would need enlarging (d < 30), not shrinking. Ran Phase I's own scripts
+as new run folders only (glioma d=120; official and breast at d=20 and d=15) and a new script
+27_rescale.py that compares each cell's outcome with its native outcome, by cell size.
+Results: glioma keeps improving at d=120 (found 11% native -> 36% d=100 -> 40% d=120, missed 83% ->
+40%). Enlarging does not help official: found 86.8% native vs 86.1% at d=15; even cells under 15 px
+are missed as often (22% -> 24%); the best scale chosen per image gives only 87.6%. Breast gains a
+little (96.2% -> 96.7%; cells under 15 px missed 17% -> 10%). Conclusion on the page: the official
+small-cell misses are not a pixel-size problem, unlike glioma.
+Accepted with a check: rescued and lost cells were both counted, because re-running at another
+scale also changes some cells at random (d=15 rescues 10% of official misses but loses 2.8% of the
+found cells, a net loss).
+
+15 Decision (mine): remove the attribution section, the block-24 examples and the method and
+caveats section from the page. Reason: I did not find them informative. I could not see
+how they actually help to understand why the model does not work well on certain images, and I
+did not fully understand what the maps showed even with the keys.
+The scripts (40_attribution.py, 45_block24.py) and their results stay in phase_II_ai.
+
+--- Failure patterns (Angelika) ----------------------------------------------
+
+1 Stating results before checking them. Page headings drafted before the data existed (entry 10),
+  the earliest probe signal reported as if it were the visible change (entry 11), and a result from
+  two datasets generalised to all three (entry 7). Each sounded plausible and was wrong or
+  over-stated.
+2 Unfair comparisons. Failure groups compared with all found cells instead of a matched group
+  (entry 12), and channels correlated with cell features over pooled datasets, so dataset
+  differences looked like feature effects (entry 13). In both cases the AI found its own mistake
+  only after I asked about a figure I did not understand.
+3 Acting before measuring, and not noticing failures. Code changed for an assumed bottleneck
+  (entry 6); a crashed background run reported as a success (entry 9).
+4 Figures that were correct but not readable. The first versions had no axis labels, keys or
+  explanation of what a plot shows, and used colours that are hard to tell apart for colour-blind
+  readers (entries 11, 13). The AI did not flag this itself.
+5 Analyses that are technically sound but do not answer the question. The AI built attribution
+  and block-24 saliency views with statistics and keys, but they did not help me understand why
+  the model fails on certain images, so I removed them (entry 15).
+Counter-example: when its own check looked like a failure, the AI traced the cause instead of
+accepting or dismissing the result (entry 4).
+
+--- Best practices and what worked (Angelika) ---------------------------------
+
+- The AI helped me most with coding: the pipeline and the interactive page are more than I could
+  have implemented on my own in the time available.
+- It also broadened the ideas. Working alone I would probably have stayed with the examples shown
+  in the lab; the AI mapped those techniques onto our model and suggested further ones (probes
+  against an image-feature baseline, cells followed across input scales, rescaling the other
+  datasets).
+- My own input was still needed to make the results understandable: changing colour maps (e.g. a
+  colour-blind friendly blue instead of green), using marker styles to show dataset and outcome at
+  the same time, and replacing plots whose message was unclear with clearer ones.
+- When a figure is unclear, ask the AI how to read it. Explaining it made the AI re-check its
+  numbers, and twice that exposed a wrong claim (entries 12, 13).
+- Make the AI verify each written claim against the numbers it was computed from.
+- Ask the AI for a smoke test on 2 cells per group and per-stage timings before a long run.
+- Keep a non-learned baseline (image features) next to every probe; report where the encoder
+  first beats it rather than the final accuracy.
+
+================================================================================
+Record of Askar Abdullaev (k12133168)
+================================================================================
+
+(to be appended by the second member)

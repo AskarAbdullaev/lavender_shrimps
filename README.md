@@ -28,6 +28,7 @@ lavender_shrimps/
 ├── phase_I_ai/                  Phase I, AI-aided pair: pipeline + interactive atlas (see its README)
 ├── ai_reflection_midpoint.md    Phase I, AI-aided pair: reflection on AI use
 │
+├── phase_II_non_ai/             Phase II, non-AI pair: notebook (phase_II.ipynb), helper modules, figures
 ├── phase_II_ai/                 Phase II, AI-aided pair: pipeline + interactive page (see its README)
 ├── ai_reflection_phase_II.md    Phase II, AI-aided pair: reflection on AI use
 │
@@ -36,7 +37,7 @@ lavender_shrimps/
     └── phase_II_records.txt     Phase II, AI-aided pair (one record per member)
 ```
 
-The datasets themselves and all generated outputs (`phase_I_ai/out/`, `phase_II_ai/out/`,
+The datasets themselves and all generated outputs (`phase_I_ai/out/`, `phase_II_non_ai/out/`, `phase_II_ai/out/`,
 `phase_II_ai/page/data/`) are not in the repository; they are listed in the `.gitignore` files and
 are rebuilt by each folder's pipeline.
 
@@ -52,6 +53,11 @@ are rebuilt by each folder's pipeline.
 
 ## Phase II: what did the model learn?
 
+- **Non-AI pair** (`phase_II_non_ai/`): `phase_II.ipynb` takes 500 random cells each of glioma found, glioma missed and official test (from the
+  Phase I outcomes), averages the encoder's patch vectors under each cell mask and
+  shows them as a UMAP, a linear probe per block (found vs. missed glioma 
+  embedding) and PCA colour maps of the patch vectors. Needs the
+  `phase_I_ai` pipeline to have been run first.
 - **AI-aided pair** (`phase_II_ai/`): opens the encoder of CellposeSAM to follow the Phase I failure
   groups through the network. Techniques: per-cell representations at 8 depths with linear probes
   against an image-feature baseline, kNN purity and distances between groups (aligned UMAP),
